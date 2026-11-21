@@ -3,6 +3,7 @@ import {isMdblistEnabled} from '../../services/mdblistApi';
 import $L from '@enact/i18n/$L';
 import RatingsRow from '../../components/RatingsRow';
 import {formatDuration, getImageUrl, videoResolutionLabel} from '../../utils/helpers';
+import {fillExternalItem, needsExternalDetails} from './externalDetails';
 import css from './Browse.module.less';
 
 const FOCUS_ITEM_DEBOUNCE_MS = 400;
@@ -36,6 +37,8 @@ export const detailTitleFor = (item) => (item.Type === 'Episode' && item.SeriesN
 
 // Episodes borrow their series logo, everything else carries its own.
 const detailLogoUrl = (item, serverUrl) => {
+	// Local build: an outside title's stylized logo, found on focus.
+	if (item._externalLogoUrl) return item._externalLogoUrl;
 	if (!serverUrl) return null;
 	if (item.Type === 'Episode') {
 		const logoId = item.ParentLogoItemId || item.SeriesId;
@@ -63,8 +66,10 @@ const DetailSection = forwardRef(({
 	}, []);
 	const focusItemTimeoutRef = useRef(null);
 	const focusItemAbortRef = useRef(null);
+	const focusSeqRef = useRef(0);
 
 	const cancelPending = useCallback(() => {
+		focusSeqRef.current += 1;
 		if (focusItemTimeoutRef.current) {
 			clearTimeout(focusItemTimeoutRef.current);
 			focusItemTimeoutRef.current = null;
@@ -82,6 +87,16 @@ const DetailSection = forwardRef(({
 		focusItemTimeoutRef.current = setTimeout(() => {
 			setFocusedItem(item);
 			onFocusedItemChange?.(item);
+			if (needsExternalDetails(item)) {
+				// Local build: an outside list title is filled in, if the focus is still on it.
+				const seq = focusSeqRef.current;
+				fillExternalItem(item).then((filled) => {
+					if (!filled || seq !== focusSeqRef.current) return;
+					setFocusedItem(filled);
+					onFocusedItemChange?.(filled);
+				}).catch(() => {});
+				return;
+			}
 			if (item._seerr || item._external || item._resolvedFromExternal || item.isGame) {
 				return;
 			}
