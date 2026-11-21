@@ -181,7 +181,7 @@ const MediaRow = ({
 			<h2 className={css.title}>{title}</h2>
 			{subtitle && <div className={css.subtitle}>{subtitle}</div>}
 			<div className={css.scroller} ref={scrollerRef} onFocus={handleFocus}>
-				<div className={css.items}>
+				<div className={css.items} data-glide-track>
 						{onSeeAll && (
 							<SpottableDiv
 								className={css.seeAll}

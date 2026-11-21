@@ -1,4 +1,4 @@
-import {cubicBezier, glideScroll, glideToCard, setSmoothScrolling, whenStill} from './focusScroll';
+import {GLIDE_TRACK_ATTR, cubicBezier, glideScroll, glideToCard, isGliding, setGlideMode, setSmoothScrolling, stopScrollAnimation, whenStill} from './focusScroll';
 
 jest.mock('@enact/spotlight', () => ({getPointerMode: () => false}));
 
@@ -125,5 +125,86 @@ describe('focus glides', () => {
 		runFor(300);
 		runFor(16);
 		expect(held).toHaveBeenCalled();
+	});
+});
+
+describe('track slides', () => {
+	// A lane whose content sits in a track the glide can slide.
+	const tracked = (scrollLeft = 0) => {
+		const node = lane(scrollLeft);
+		const track = document.createElement('div');
+		track.setAttribute(GLIDE_TRACK_ATTR, '');
+		node.appendChild(track);
+		return {node, track};
+	};
+
+	beforeEach(() => {
+		jest.useFakeTimers();
+		setGlideMode('transform');
+	});
+
+	afterEach(() => {
+		jest.runOnlyPendingTimers();
+		jest.useRealTimers();
+		setGlideMode('frames');
+		setSmoothScrolling(true);
+	});
+
+	it('lands the lane at once and slides the track from where the content showed', () => {
+		const {node, track} = tracked(0);
+		// The browser's own focus scroll has already moved the lane.
+		node.scrollLeft = 300;
+		expect(glideScroll(node, 'x', 500, 0)).toBe(500);
+		expect(node.scrollLeft).toBe(500);
+		// The content still shows where it was and transitions back to rest.
+		expect(track.style.transform).toBe('translate3d(0, 0, 0)');
+		expect(track.style.transition).toMatch(/^transform 200ms/);
+		expect(isGliding(node, 'x')).toBe(true);
+	});
+
+	it('clears the slide once it has run, so the track keeps its own style', () => {
+		const {node, track} = tracked(0);
+		glideScroll(node, 'x', 400, 0);
+		const idle = jest.fn();
+		whenStill(idle);
+		jest.advanceTimersByTime(300);
+		expect(track.style.transform).toBe('');
+		expect(track.style.transition).toBe('');
+		expect(isGliding(node, 'x')).toBe(false);
+	});
+
+	it('slides rows on the vertical axis too', () => {
+		const node = document.createElement('div');
+		Object.defineProperty(node, 'clientHeight', {value: 800});
+		Object.defineProperty(node, 'scrollHeight', {value: 4000});
+		const track = document.createElement('div');
+		track.setAttribute(GLIDE_TRACK_ATTR, '');
+		node.appendChild(track);
+		glideScroll(node, 'y', 600, 0);
+		expect(node.scrollTop).toBe(600);
+		expect(isGliding(node, 'y')).toBe(true);
+	});
+
+	it('jumps where the scroller has no track, rather than gliding frame by frame', () => {
+		const node = lane(0);
+		glideScroll(node, 'x', 400, 0);
+		expect(node.scrollLeft).toBe(400);
+		expect(isGliding(node, 'x')).toBe(false);
+	});
+
+	it('jumps with Smooth Scrolling off', () => {
+		setSmoothScrolling(false);
+		const {node, track} = tracked(0);
+		glideScroll(node, 'x', 400, 0);
+		expect(node.scrollLeft).toBe(400);
+		expect(track.style.transform).toBe('');
+	});
+
+	it('stopping puts the track straight back at rest', () => {
+		const {node, track} = tracked(0);
+		glideScroll(node, 'x', 400, 0);
+		stopScrollAnimation(node);
+		expect(track.style.transform).toBe('');
+		expect(isGliding(node, 'x')).toBe(false);
 	});
 });

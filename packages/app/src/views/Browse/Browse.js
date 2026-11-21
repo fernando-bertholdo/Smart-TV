@@ -70,6 +70,14 @@ let lastFocusState = null;
 // The Radarr and Sonarr rows, or the one they merge into, which keeps the Radarr id.
 const CALENDAR_ROW_IDS = ['radarr_calendar', 'sonarr_calendar'];
 
+
+// The rows sit in a track that slides them on TVs that glide by transform. The track is its own
+// layer, so it is the rows' offset parent, and a row's place in the scroller adds the track's own.
+const rowOffsetTop = (row) => {
+	const parent = row.offsetParent;
+	return row.offsetTop + (parent && parent.hasAttribute && parent.hasAttribute('data-glide-track') ? parent.offsetTop : 0);
+};
+
 const Browse = ({
 	onSelectItem,
 	onSelectLibrary,
@@ -367,7 +375,7 @@ const Browse = ({
 		}
 		const {showTopInfoArea: overlay, navbarPosition} = liveRef.current;
 		const topbarOffset = overlay && navbarPosition !== 'left' ? 20 : 0;
-		const top = Math.max(0, targetRow.offsetTop - topbarOffset);
+		const top = Math.max(0, rowOffsetTop(targetRow) - topbarOffset);
 		glideScroll(container, 'y', top, start);
 	}, []);
 
@@ -460,7 +468,7 @@ const Browse = ({
 			const rows = node.querySelectorAll('[data-row-index]');
 			let last = -1;
 			for (let i = 0; i < rows.length; i++) {
-				if (rows[i].offsetTop < bottom) last = Math.max(last, Number(rows[i].getAttribute('data-row-index')));
+				if (rowOffsetTop(rows[i]) < bottom) last = Math.max(last, Number(rows[i].getAttribute('data-row-index')));
 			}
 			if (last >= 0) setImageRows((count) => Math.max(count, last + 1 + ROWS_AHEAD));
 		};
@@ -983,6 +991,7 @@ const Browse = ({
 					style={rowPeek ? {height: rem(rowPeek)} : undefined}
 					data-pointer-rows
 				>
+					<div className={css.rowsTrack} data-glide-track>
 					{filteredRows.map((row, index) => {
 						if (row.isPlaceholder || index >= mountedRows) {
 							return (
@@ -1141,6 +1150,7 @@ const Browse = ({
 					{filteredRows.length === 0 && (
 						<div className={css.empty}>{$L('No content found')}</div>
 					)}
+					</div>
 				</div>
 				</MediaPreviewContext.Provider>
 			</div>

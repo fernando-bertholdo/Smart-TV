@@ -157,7 +157,7 @@ const LibraryButtonRow = ({
 		>
 			<h2 className={css.title}>{title}</h2>
 			<div className={css.scroller} ref={scrollerRef} onFocus={handleFocus}>
-				<div className={css.items}>
+				<div className={css.items} data-glide-track>
 					{items.map((item, index) => (
 						<LibraryButton
 							key={`${keyPrefix}-${item.Id}`}

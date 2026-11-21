@@ -19,9 +19,13 @@ export const getDetectedPerfTier = () => {
 
 export const getPerfTier = () => overrideTier || getDetectedPerfTier();
 
-// Someone's own choice wins. Otherwise only the High tier glides rows, since a glide
-// on a TV that rasters in software costs more frames than it saves.
-export const smoothScrollingFor = (choice) => (typeof choice === 'boolean' ? choice : getPerfTier() === 'high');
+// Someone's own choice wins. Otherwise High and Mid glide rows. Low jumps.
+export const smoothScrollingFor = (choice) => (typeof choice === 'boolean' ? choice : getPerfTier() !== 'low');
+
+// High glides by writing the scroll offset every frame. Below that a frame glide costs more
+// frames than it saves on a TV that rasters in software, so the row is set in place at once
+// and its track slides there on the compositor instead (see focusScroll's setGlideMode).
+export const glideModeFor = () => (getPerfTier() === 'high' ? 'frames' : 'transform');
 
 export const applyPerfTier = (mode) => {
 	overrideTier = (mode === 'low' || mode === 'mid' || mode === 'high') ? mode : null;

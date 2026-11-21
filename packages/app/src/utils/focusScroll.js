@@ -28,6 +28,24 @@ export const setSmoothScrolling = (on) => {
 };
 export const smoothScrollingOn = () => smooth;
 
+// How a glide is drawn. 'frames' writes the scroll offset on every frame, which is smoothest
+// where the main thread has room for it. 'transform' sets the offset once and lets a CSS
+// transition on the scroller's track slide the content into place, so the compositor carries
+// the motion and a busy main thread (a focus change re-rendering the details, a backdrop
+// swap) doesn't stall it. Older TVs that raster in software use 'transform'.
+let glideMode = 'frames';
+export const setGlideMode = (mode) => {
+	glideMode = mode === 'transform' ? 'transform' : 'frames';
+};
+export const getGlideMode = () => glideMode;
+
+// The child a scroller slides in 'transform' mode carries this attribute.
+export const GLIDE_TRACK_ATTR = 'data-glide-track';
+// A glide that has to slide the track lands a little faster than a frame glide, since it can't
+// be redirected as smoothly halfway through.
+const TRACK_GLIDE_MS = 200;
+const TRACK_EASE = 'cubic-bezier(0.25, 0.8, 0.25, 1)';
+
 /**
  * The CSS cubic-bezier timing function, so a scroll can keep step with a transition on the same curve.
  */
@@ -75,8 +93,17 @@ export const whenStill = (fn) => {
 	window.requestAnimationFrame(() => whenStill(fn));
 };
 
+const clearSlide = (track) => {
+	track.style.transition = '';
+	track.style.transform = '';
+};
+
 const endGlide = (axis, node, glide) => {
 	window.cancelAnimationFrame(glide.frame);
+	if (glide.track) {
+		window.clearTimeout(glide.timer);
+		glide.track.removeEventListener('transitionend', glide.onEnd);
+	}
 	moving.delete(glide);
 	glides[axis].delete(node);
 };
@@ -84,14 +111,20 @@ const endGlide = (axis, node, glide) => {
 export const stopScrollAnimation = (node) => {
 	['x', 'y'].forEach((axis) => {
 		const glide = glides[axis].get(node);
-		if (glide) endGlide(axis, node, glide);
+		if (glide) {
+			if (glide.track) clearSlide(glide.track);
+			endGlide(axis, node, glide);
+		}
 	});
 };
 
 const animate = (node, axis, target, duration, start, ease = easeOutCubic) => {
 	const {offset} = AXES[axis];
 	const running = glides[axis].get(node);
-	if (running) endGlide(axis, node, running);
+	if (running) {
+		if (running.track) clearSlide(running.track);
+		endGlide(axis, node, running);
+	}
 	// A glide under way carries on from the offset it last wrote, whatever the browser's own focus scroll has
 	// done to the node since.
 	const from = running ? running.at : (typeof start === 'number' ? start : node[offset]);
@@ -124,6 +157,70 @@ export const animateScrollTop = (node, target, duration) => animate(node, 'y', t
 
 export const isGliding = (node, axis) => glides[axis].has(node);
 
+const trackOf = (node) => {
+	const kids = node.children;
+	if (!kids) return null;
+	for (let i = 0; i < kids.length; i++) {
+		if (kids[i].hasAttribute && kids[i].hasAttribute(GLIDE_TRACK_ATTR)) return kids[i];
+	}
+	return null;
+};
+
+// How far a track is currently shifted on an axis by a slide still under way.
+const trackShift = (track, axis) => {
+	if (!track.style.transform) return 0;
+	const value = window.getComputedStyle(track).transform;
+	if (!value || value === 'none') return 0;
+	const parts = value.slice(value.indexOf('(') + 1, -1).split(',').map(parseFloat);
+	// matrix(a, b, c, d, tx, ty) or matrix3d(..., tx, ty, tz, 1)
+	if (parts.length === 6) return axis === 'x' ? parts[4] : parts[5];
+	if (parts.length === 16) return axis === 'x' ? parts[12] : parts[13];
+	return 0;
+};
+
+/**
+ * Lands the scroller on `target` at once, then slides its track from where the content showed
+ * on screen to its new place with a CSS transition. Only the transform moves while the slide
+ * runs, which the compositor can draw without the main thread.
+ */
+const slideTrack = (node, axis, track, target, start, duration) => {
+	const {offset} = AXES[axis];
+	const running = glides[axis].get(node);
+	// What was on screen: the offset the scroller held, less whatever a slide under way still
+	// has left to cover.
+	const base = running ? running.target : (typeof start === 'number' ? start : node[offset]);
+	const shown = base - trackShift(track, axis);
+	if (running) endGlide(axis, node, running);
+	const distance = target - shown;
+	node[offset] = target;
+	if (Math.abs(distance) < 1) {
+		clearSlide(track);
+		return;
+	}
+	const glide = {target, at: target, frame: 0, track};
+	const shift = axis === 'x' ? `translate3d(${distance}px, 0, 0)` : `translate3d(0, ${distance}px, 0)`;
+	track.style.transition = 'none';
+	track.style.transform = shift;
+	// Reading layout commits the starting shift, so the transition runs from it.
+	track.getBoundingClientRect();
+	track.style.transition = `transform ${duration}ms ${TRACK_EASE}`;
+	track.style.transform = 'translate3d(0, 0, 0)';
+	const done = () => {
+		if (glides[axis].get(node) !== glide) return;
+		clearSlide(track);
+		endGlide(axis, node, glide);
+	};
+	// transitionend doesn't come for a slide that a newer one replaced or that the engine skipped,
+	// so a timer closes it as well.
+	glide.timer = window.setTimeout(done, duration + 60);
+	glide.onEnd = (e) => {
+		if (e.target === track) done();
+	};
+	track.addEventListener('transitionend', glide.onEnd);
+	glides[axis].set(node, glide);
+	moving.add(glide);
+};
+
 /**
  * Moves a scroller to `target` on an axis, gliding there unless Smooth Scrolling is off.
  * `start` is the offset the scroller showed before the browser's own focus scroll moved it, read in a focus
@@ -139,6 +236,17 @@ export const glideScroll = (node, axis, target, start, {duration = GLIDE_MS, eas
 	if (!smooth && !ease) {
 		stopScrollAnimation(node);
 		node[offset] = clamped;
+		return clamped;
+	}
+	if (glideMode === 'transform' && !ease) {
+		const track = trackOf(node);
+		if (track) {
+			slideTrack(node, axis, track, clamped, start, duration === GLIDE_MS ? TRACK_GLIDE_MS : duration);
+		} else {
+			// Without a track to slide, a frame glide would cost the frames this mode avoids.
+			stopScrollAnimation(node);
+			node[offset] = clamped;
+		}
 		return clamped;
 	}
 	animate(node, axis, clamped, duration, start, ease);
