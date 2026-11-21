@@ -1672,6 +1672,12 @@
 	}
 }
 
+// Holds the rows so a glide can slide them as one layer (see focusScroll's track slides). Kept
+// promoted, so a slide starting doesn't have to raster the rows into a new layer first.
+.rowsTrack {
+	will-change: transform;
+}
+
 .sidebarOffset .contentRows {
 	padding-left: 50px;
 }
@@ -1697,7 +1703,8 @@
 .bannerBanner ~ .contentRows {
 	padding-top: 0;
 
-	> :first-child {
+	> :first-child,
+	> .rowsTrack > :first-child {
 		margin-top: 0;
 	}
 }

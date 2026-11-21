@@ -26,8 +26,8 @@ import * as remoteControl from '../services/remoteControl';
 import {isBackKey, KEYS, remoteShortcut} from '../utils/keys';
 import {drawsStage} from '../views/Details/stage/stageRules';
 import {QUICK_LOOK_ID} from '../views/Details/quickLook/quickLookRules';
-import {applyPerfTier, smoothScrollingFor} from '../utils/perfTier';
-import {setSmoothScrolling} from '../utils/focusScroll';
+import {applyPerfTier, glideModeFor, smoothScrollingFor} from '../utils/perfTier';
+import {setGlideMode, setSmoothScrolling} from '../utils/focusScroll';
 import {isLiveTvChannel, isLiveTvLibrary} from '../utils/liveTvLibrary';
 import {OLED_TUNING} from '../utils/oledMode';
 import {isTizen, isVega, isXbox} from '../platform';
@@ -750,6 +750,7 @@ const AppContent = (props) => {
 
 	useEffect(() => {
 		setSmoothScrolling(smoothScrollingFor(settings.smoothScrollingChoice));
+		setGlideMode(glideModeFor());
 	}, [settings.smoothScrollingChoice, settings.performanceMode]);
 
 	// The surfaces are crushed on the theme itself, so all this has to do is tell

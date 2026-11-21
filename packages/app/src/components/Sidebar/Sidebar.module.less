@@ -32,6 +32,55 @@
 	width: @sidebar-expanded-width;
 }
 
+// Opening is quick but not instant: the panel eases in from a little to the left while it fades
+// up, and the labels follow a beat behind. Only opacity and transform move, so the compositor
+// draws it even on TVs that skip the rail's other transitions.
+@rail-open: 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+@rail-close: 130ms cubic-bezier(0.4, 0, 1, 1);
+
+.rail {
+	position: absolute;
+	top: 0;
+	left: 0;
+	bottom: 0;
+	width: @sidebar-expanded-width;
+	z-index: -1;
+	pointer-events: none;
+	border-right: 1px solid rgba(255, 255, 255, 0.08);
+	box-shadow: 12px 0 40px rgba(0, 0, 0, 0.45);
+	opacity: 0;
+	transform: translate3d(-24px, 0, 0);
+	transition: opacity @rail-close, transform @rail-close;
+	will-change: opacity, transform;
+}
+
+.sidebar.expanded .rail {
+	opacity: 1;
+	transform: translate3d(0, 0, 0);
+	transition: opacity @rail-open, transform @rail-open;
+}
+
+// Dims the screen behind the open rail, darkest by the rail, so the rail reads as a layer in
+// front of Home rather than text printed over it.
+.scrim {
+	position: fixed;
+	top: 0;
+	left: 0;
+	bottom: 0;
+	width: 75%;
+	z-index: 999;
+	pointer-events: none;
+	background: linear-gradient(to right, rgba(0, 0, 0, 0.62) 0%, rgba(0, 0, 0, 0.45) 35%, rgba(0, 0, 0, 0) 100%);
+	opacity: 0;
+	transition: opacity @rail-close;
+	will-change: opacity;
+}
+
+.scrimShown {
+	opacity: 1;
+	transition: opacity @rail-open;
+}
+
 .userSection {
 	flex: 0 0 auto;
 	padding: 20px 10px 10px;
@@ -158,11 +207,14 @@
 	overflow: hidden;
 	text-overflow: ellipsis;
 	opacity: 0;
-	transition: opacity 0.15s ease;
+	transform: translate3d(-8px, 0, 0);
+	transition: opacity 90ms ease-in, transform 90ms ease-in;
 }
 
 .sidebar.expanded .sidebarLabel {
 	opacity: 1;
+	transform: translate3d(0, 0, 0);
+	transition: opacity 160ms ease-out 40ms, transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1) 40ms;
 }
 
 .librariesToggle {

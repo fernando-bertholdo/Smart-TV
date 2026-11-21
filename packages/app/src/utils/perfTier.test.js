@@ -1,4 +1,4 @@
-import {applyPerfTier, computePerfTier, smoothScrollingFor} from './perfTier';
+import {applyPerfTier, computePerfTier, glideModeFor, smoothScrollingFor} from './perfTier';
 
 describe('computePerfTier', () => {
 	test('Tizen 2.4 WebKit (no Chrome token) is low', () => {
@@ -57,11 +57,11 @@ describe('computePerfTier', () => {
 describe('smoothScrollingFor', () => {
 	afterEach(() => applyPerfTier(null));
 
-	test('glides by default only on the High tier', () => {
+	test('glides by default on the High and Mid tiers', () => {
 		applyPerfTier('high');
 		expect(smoothScrollingFor(null)).toBe(true);
 		applyPerfTier('mid');
-		expect(smoothScrollingFor(null)).toBe(false);
+		expect(smoothScrollingFor(null)).toBe(true);
 		applyPerfTier('low');
 		expect(smoothScrollingFor(null)).toBe(false);
 	});
@@ -71,5 +71,18 @@ describe('smoothScrollingFor', () => {
 		expect(smoothScrollingFor(true)).toBe(true);
 		applyPerfTier('high');
 		expect(smoothScrollingFor(false)).toBe(false);
+	});
+});
+
+describe('glideModeFor', () => {
+	afterEach(() => applyPerfTier(null));
+
+	test('writes offsets per frame only on High, and slides the track below it', () => {
+		applyPerfTier('high');
+		expect(glideModeFor()).toBe('frames');
+		applyPerfTier('mid');
+		expect(glideModeFor()).toBe('transform');
+		applyPerfTier('low');
+		expect(glideModeFor()).toBe('transform');
 	});
 });

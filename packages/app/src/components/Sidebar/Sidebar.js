@@ -37,9 +37,6 @@ const SidebarContainer = SpotlightContainerDecorator({
 	preserveId: true
 }, 'nav');
 
-// The rail holds its color flat for all but its outer 16 pixels of 280, where it
-// blends out to nothing.
-const RAIL_SOLID_PERCENT = Math.round(((280 - 16) / 280) * 10000) / 100;
 
 // Up and down at the ends of the rail would otherwise leak out to whatever sits
 // behind it, so those two presses get swallowed.
@@ -110,12 +107,8 @@ const Sidebar = ({
 	const navStyle = useMemo(() => {
 		// The rail paints the overlay color on every theme. Only the top bar clears
 		// itself for themes that ask for a transparent nav surface.
-		const overlay = toCssColorWithAlpha(resolveOverlayColor(settings.navbarColor), (settings.navbarOpacity ?? 50) / 100);
-		// The stop is a percentage rather than a pixel width so it holds its place
-		// when the interface scale stretches the rail.
-		const rail = `linear-gradient(to right, ${overlay} 0%, ${overlay} ${RAIL_SOLID_PERCENT}%, transparent 100%)`;
 		return {
-			background: expanded ? rail : 'transparent',
+			background: 'transparent',
 			backdropFilter: 'none',
 			WebkitBackdropFilter: 'none',
 			borderBottom: activeTheme.borders.navBorder
@@ -124,7 +117,15 @@ const Sidebar = ({
 			color: toCssColor(activeTheme.colors.onSurface),
 			textShadow: activeTheme.textGlow.length ? activeTheme.textGlow.map(shadowToCss).join(', ') : 'none'
 		};
-	}, [activeTheme, settings.navbarColor, settings.navbarOpacity, expanded]);
+	}, [activeTheme]);
+
+	// The open rail is its own layer under the items, so it can fade and slide in on the compositor
+	// instead of the whole rail repainting at once. The nav color tints a dark base rather than
+	// standing alone, so even at a low opacity the labels never sit on the busy art behind.
+	const railStyle = useMemo(() => {
+		const overlay = toCssColorWithAlpha(resolveOverlayColor(settings.navbarColor), (settings.navbarOpacity ?? 50) / 100);
+		return {background: `linear-gradient(${overlay}, ${overlay}), rgba(10, 12, 20, 0.9)`};
+	}, [settings.navbarColor, settings.navbarOpacity]);
 
 	const handleNavKeyDown = useCallback((e) => {
 		if (e.keyCode === KEYS.RIGHT) {
@@ -152,6 +153,8 @@ const Sidebar = ({
 	};
 
 	return (
+		<>
+		<div className={`${css.scrim} ${expanded && !hideForTrailer ? css.scrimShown : ''}`} aria-hidden="true" />
 		<SidebarContainer
 			className={`${css.sidebar} ${expanded ? css.expanded : ''} ${hideForTrailer ? css.trailerHidden : ''}`}
 			style={navStyle}
@@ -162,6 +165,7 @@ const Sidebar = ({
 			onBlur={handlers.onBlur}
 			spotlightId="navbar"
 		>
+			<div className={css.rail} style={railStyle} aria-hidden="true" />
 			<div className={css.userSection}>
 				<SidebarUserButton onClick={onUserMenu} />
 			</div>
@@ -241,6 +245,7 @@ const Sidebar = ({
 				</div>
 			)}
 		</SidebarContainer>
+		</>
 	);
 };
 
