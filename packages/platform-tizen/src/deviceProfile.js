@@ -616,7 +616,9 @@ export const getJellyfinDeviceProfile = async (options = {}) => {
 	// Dolby Vision taken out. A bare DOVI is profile 5, which has no base to
 	// fall back on.
 	const hevcRangeTypes = ['SDR', 'DOVIWithSDR'];
-	if (caps.hdr10) hevcRangeTypes.push('HDR10', 'DOVIWithHDR10', 'DOVIInvalid');
+	// Local build: DOVIInvalid files fail with "No playback URL available" on the
+	// Q7 2018 (Tizen 4), so they go to the server for a transcode instead.
+	if (caps.hdr10) hevcRangeTypes.push('HDR10', 'DOVIWithHDR10');
 	if (caps.hdr10Plus) hevcRangeTypes.push('HDR10Plus', 'DOVIWithHDR10Plus');
 	if (caps.hlg) hevcRangeTypes.push('HLG', 'DOVIWithHLG');
 	if (caps.dolbyVision) hevcRangeTypes.push('DOVI', 'DOVIWithEL', 'DOVIWithELHDR10Plus');
@@ -653,6 +655,14 @@ export const getJellyfinDeviceProfile = async (options = {}) => {
 			Type: 'Video',
 			Codec: 'h264',
 			Conditions: [
+				// Local build: H.264 above 1080p is transcoded. The Q7 2018 (Tizen 4)
+				// fails on 4K H.264 with more than 6 reference frames.
+				{
+					Condition: 'LessThanEqual',
+					Property: 'Width',
+					Value: '1920',
+					IsRequired: false
+				},
 				// Tizen 6 and later show non-square pixels at the right shape.
 				...(isOldTizen ? [{
 					Condition: 'NotEquals',
