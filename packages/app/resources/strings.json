@@ -3122,5 +3122,10 @@
 	"Unavailable": "Unavailable",
 	"{percent}% watched": "{percent}% watched",
 	"On {count} servers": "On {count} servers",
-	"Not changed on {servers}": "Not changed on {servers}"
+	"Not changed on {servers}": "Not changed on {servers}",
+	"My List": "My List",
+	"Show My List Button": "Show My List Button",
+	"Show the My List button in the navigation bar": "Show the My List button in the navigation bar",
+	"Your list is empty. Open a movie or show and choose Add to Watchlist to save it here.": "Your list is empty. Open a movie or show and choose Add to Watchlist to save it here.",
+	"Sign in to Seerr in Settings to use My List.": "Sign in to Seerr in Settings to use My List."
 }

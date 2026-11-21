@@ -69,6 +69,7 @@ const useFavoriteTabs = ({api, sortBy, sortOrder, unifiedMode, enabled = true, s
 	const [itemsByKey, setItemsByKey] = useState(emptyBuckets);
 	const [countsByKey, setCountsByKey] = useState(emptyCounts);
 	const [isLoading, setIsLoading] = useState(true);
+	const [watchlistLoading, setWatchlistLoading] = useState(true);
 
 	// A sort change starts a fresh load while the last one may still be in flight,
 	// so a stale response is thrown away rather than landing on top of the new list.
@@ -174,9 +175,11 @@ const useFavoriteTabs = ({api, sortBy, sortOrder, unifiedMode, enabled = true, s
 		};
 		if (!enabled || !api || unifiedMode) {
 			clear();
+			setWatchlistLoading(false);
 			return undefined;
 		}
 		let cancelled = false;
+		setWatchlistLoading(true);
 		const run = async () => {
 			const [library, first] = await Promise.all([
 				serverType === 'silo' ? readSiloWatchlist(api).catch((err) => {
@@ -197,7 +200,8 @@ const useFavoriteTabs = ({api, sortBy, sortOrder, unifiedMode, enabled = true, s
 			setCountsByKey((prev) => ({...prev, [WATCHLIST_TAB.key]: cards.length + unreadRequests(first)}));
 			fillRequestCards(cards.filter((card) => card._seerr), state);
 		};
-		run().catch((err) => console.error('Failed to load the watchlist:', err));
+		run().catch((err) => console.error('Failed to load the watchlist:', err))
+			.finally(() => { if (!cancelled) setWatchlistLoading(false); });
 		return () => {
 			cancelled = true;
 			// Drops the detail reads this load still has waiting.
@@ -280,7 +284,7 @@ const useFavoriteTabs = ({api, sortBy, sortOrder, unifiedMode, enabled = true, s
 	const tabs = visibleTabs(itemsByKey);
 	const totalCount = FAVORITE_TABS.reduce((sum, tab) => sum + (countsByKey[tab.key] || 0), 0);
 
-	return {tabs, itemsByKey, countsByKey, totalCount, isLoading, loadMore};
+	return {tabs, itemsByKey, countsByKey, totalCount, isLoading, watchlistLoading, loadMore};
 };
 
 export default useFavoriteTabs;

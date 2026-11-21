@@ -10,7 +10,7 @@ import {useServerMessages} from '../../context/ServerMessagesContext';
 import {useAchievements} from '../../context/AchievementsContext';
 import SeerrIcon from '../icons/SeerrIcon';
 import SyncPlayIcon from '../icons/SyncPlayIcon';
-import {CalendarIcon, FavoritesIcon, FriendsIcon, GenresIcon, HomeIcon, LiveTvIcon, MessagesIcon, SearchIcon, SettingsIcon, ShuffleIcon, libraryNavIcon} from '../icons/navIcons';
+import {CalendarIcon, FavoritesIcon, MyListIcon, FriendsIcon, GenresIcon, HomeIcon, LiveTvIcon, MessagesIcon, SearchIcon, SettingsIcon, ShuffleIcon, libraryNavIcon} from '../icons/navIcons';
 import useClock from '../../hooks/useClock';
 import {librariesForNav} from '../../utils/liveTvLibrary';
 import {isKidsMode} from '../../utils/kidsMode';
@@ -48,6 +48,7 @@ const NavBar = ({
 	onShuffle,
 	onGenres,
 	onFavorites,
+	onMyList,
 	onLiveTv,
 	onDiscover,
 	onCalendar,
@@ -77,6 +78,8 @@ const NavBar = ({
 	// Checked alongside the show* preferences and never written into them, since those sync and
 	// would follow the account to the parent's other devices.
 	const kidsMode = isKidsMode(settings);
+	// Local build: the per-profile watchlist (kept in Seerr) gets its own entry.
+	const showMyList = !kidsMode && seerrEnabled && Boolean(onMyList) && settings.showMyListButton !== false;
 	const showLiveTv = !kidsMode && settings.showLiveTvButton !== false && hasLiveTv;
 	const showSeerr = !kidsMode && seerrEnabled && settings.showSeerrButton !== false;
 	const showCalendar = !kidsMode && settings.showCalendarButton !== false && pluginInfo?.calendarAvailable === true;
@@ -115,11 +118,12 @@ const NavBar = ({
 		if (showSeerr) return 'navbar-discover';
 		if (showSyncPlay) return 'navbar-syncplay';
 		if (showLiveTv) return 'navbar-livetv';
+		if (showMyList) return 'navbar-mylist';
 		if (showFavorites) return 'navbar-favorites';
 		if (showGenres) return 'navbar-genres';
 		if (showShuffle) return 'navbar-shuffle';
 		return 'navbar-search';
-	}, [showCalendar, showSeerr, showSyncPlay, showLiveTv, showFavorites, showGenres, showShuffle]);
+	}, [showCalendar, showSeerr, showSyncPlay, showLiveTv, showMyList, showFavorites, showGenres, showShuffle]);
 
 	const handlePillFocus = useCallback((e) => {
 		if (pointerHover()) return;
@@ -168,6 +172,10 @@ const NavBar = ({
 
 					{showFavorites && (
 						<NavPillButton Icon={FavoritesIcon} slot={nextSlot()} label={$L('Favorites')} onClick={onFavorites} spotlightId="navbar-favorites" />
+					)}
+
+					{showMyList && (
+						<NavPillButton Icon={MyListIcon} slot={nextSlot()} label={$L('My List')} onClick={onMyList} spotlightId="navbar-mylist" />
 					)}
 
 					{showLiveTv && (

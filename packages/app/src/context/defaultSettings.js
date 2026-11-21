@@ -148,6 +148,7 @@ export const defaultSettings = {
 	shuffleContentType: 'both',
 	showGenresButton: true,
 	showFavoritesButton: true,
+	showMyListButton: true,
 	showLiveTvButton: true,
 	showLibrariesInToolbar: true,
 	showLibrariesIndividually: false,

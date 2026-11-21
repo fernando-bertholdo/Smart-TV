@@ -9,7 +9,7 @@ import {useServerMessages} from '../../context/ServerMessagesContext';
 import {useAchievements} from '../../context/AchievementsContext';
 import SeerrIcon from '../icons/SeerrIcon';
 import SyncPlayIcon from '../icons/SyncPlayIcon';
-import {CalendarIcon, FavoritesIcon, FriendsIcon, GenresIcon, HomeIcon, LiveTvIcon, MessagesIcon, SearchIcon, SettingsIcon, ShuffleIcon, libraryNavIcon} from '../icons/navIcons';
+import {CalendarIcon, FavoritesIcon, FriendsIcon, MyListIcon, GenresIcon, HomeIcon, LiveTvIcon, MessagesIcon, SearchIcon, SettingsIcon, ShuffleIcon, libraryNavIcon} from '../icons/navIcons';
 import useClock from '../../hooks/useClock';
 import {librariesForNav} from '../../utils/liveTvLibrary';
 import {isKidsMode} from '../../utils/kidsMode';
@@ -63,6 +63,7 @@ const Sidebar = ({
 	onShuffle,
 	onGenres,
 	onFavorites,
+	onMyList,
 	onLiveTv,
 	onDiscover,
 	onCalendar,
@@ -92,6 +93,8 @@ const Sidebar = ({
 	const showGenres = settings.showGenresButton !== false;
 	const showFavorites = settings.showFavoritesButton !== false;
 	const kidsMode = isKidsMode(settings);
+	// Local build: the per-profile watchlist (kept in Seerr) gets its own entry.
+	const showMyList = !kidsMode && seerrEnabled && Boolean(onMyList) && settings.showMyListButton !== false;
 	const showLiveTv = !kidsMode && settings.showLiveTvButton !== false && hasLiveTv;
 	const showSeerr = !kidsMode && seerrEnabled && settings.showSeerrButton !== false;
 	const showCalendar = !kidsMode && settings.showCalendarButton !== false && pluginInfo?.calendarAvailable === true;
@@ -178,6 +181,10 @@ const Sidebar = ({
 
 					{showFavorites && (
 						<SidebarItem Icon={FavoritesIcon} slot={nextSlot()} label={$L('Favorites')} onClick={onFavorites} />
+					)}
+
+					{showMyList && (
+						<SidebarItem Icon={MyListIcon} slot={nextSlot()} label={$L('My List')} onClick={onMyList} spotlightId="navbar-mylist" />
 					)}
 
 					{showLiveTv && (

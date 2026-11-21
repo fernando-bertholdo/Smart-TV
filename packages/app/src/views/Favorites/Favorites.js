@@ -28,7 +28,7 @@ import {PanelContainer} from '../../utils/spotlightContainers';
 
 import FocusedItemHud from './FocusedItemHud';
 import useFavoriteTabs from './useFavoriteTabs';
-import {cardMetrics, clampTabIndex, currentCard, favoriteCardImage} from './favoriteTabs';
+import {WATCHLIST_TAB, cardMetrics, clampTabIndex, currentCard, favoriteCardImage} from './favoriteTabs';
 import {registerThemeSheet} from '../../theme/themeOverrides';
 
 import css from './Favorites.module.less';
@@ -80,7 +80,12 @@ const handleTabsKeyDown = createToolbarKeyDown('favorites-grid', 'favorites-tool
 const handleHomeGridKeyDown = createGridKeyDown(css.grid, 'favorites-active-tab');
 const handleLibraryGridKeyDown = createGridKeyDown(css.grid, 'favorites-letter-hash');
 
-const Favorites = ({onSelectItem, onSelectPerson, onSelectSeerrItem, onHome, backHandlerRef}) => {
+// Local build: initialTab='watchlist' opens the screen as "My List", the watchlist tab alone,
+// shown even when empty, in the tabbed layout whatever the saved view style is.
+const MY_LIST_TABS = [WATCHLIST_TAB];
+
+const Favorites = ({onSelectItem, onSelectPerson, onSelectSeerrItem, onHome, backHandlerRef, initialTab = null}) => {
+	const myList = initialTab === WATCHLIST_TAB.key;
 	const {api, serverUrl, hasMultipleServers, serverType} = useAuth();
 	const {isEnabled: requestsEnabled, isAuthenticated: requestsSignedIn} = useSeerr();
 	const {settings} = useSettings();
@@ -98,7 +103,7 @@ const Favorites = ({onSelectItem, onSelectPerson, onSelectSeerrItem, onHome, bac
 	// Which layout is showing is only known once it has been read back, so both
 	// loaders wait on it rather than fetching for a screen about to be replaced.
 	const [viewStyle, setViewStyle, viewStyleLoaded] = useStorage('favorites_viewStyle', 'home');
-	const isHome = viewStyle === 'home';
+	const isHome = myList || viewStyle === 'home';
 
 	const [tabIndex, setTabIndex] = useState(0);
 	const [focusedCard, setFocusedCard] = useState(null);
@@ -125,18 +130,19 @@ const Favorites = ({onSelectItem, onSelectPerson, onSelectSeerrItem, onHome, bac
 	}, [sortKey]);
 
 	const {
-		tabs,
+		tabs: favoriteTabs,
 		itemsByKey,
 		countsByKey,
-		totalCount: tabsTotalCount,
-		isLoading: tabsLoading,
+		totalCount: favoritesTotalCount,
+		isLoading: favoritesLoading,
+		watchlistLoading,
 		loadMore
 	} = useFavoriteTabs({
 		api,
 		sortBy: sortOption.field,
 		sortOrder: sortOption.order,
 		unifiedMode,
-		enabled: viewStyleLoaded && isHome,
+		enabled: myList || (viewStyleLoaded && isHome),
 		serverType,
 		requestsReady: Boolean(requestsEnabled && requestsSignedIn)
 	});
@@ -146,6 +152,11 @@ const Favorites = ({onSelectItem, onSelectPerson, onSelectSeerrItem, onHome, bac
 		isLoading,
 		gridSpotlightId: 'favorites-grid'
 	});
+
+	const requestsReady = Boolean(requestsEnabled && requestsSignedIn);
+	const tabs = myList ? MY_LIST_TABS : favoriteTabs;
+	const tabsTotalCount = myList ? (countsByKey[WATCHLIST_TAB.key] || 0) : favoritesTotalCount;
+	const tabsLoading = myList ? (requestsReady && watchlistLoading) : favoritesLoading;
 
 	const activeIndex = clampTabIndex(tabIndex, tabs);
 	const activeTab = tabs[activeIndex] || null;
@@ -457,7 +468,10 @@ const Favorites = ({onSelectItem, onSelectPerson, onSelectSeerrItem, onHome, bac
 		return tabs.map((tab) => ({id: tab.key, label: `${$L(tab.label)}: ${countsByKey[tab.key] || 0}`}));
 	}, [tabs, countsByKey]);
 
-	const emptyText = isHome ? $L('No favorites yet') : $L('No favorites found');
+	const myListEmptyText = requestsReady
+		? $L('Your list is empty. Open a movie or show and choose Add to Watchlist to save it here.')
+		: $L('Sign in to Seerr in Settings to use My List.');
+	const emptyText = myList ? myListEmptyText : isHome ? $L('No favorites yet') : $L('No favorites found');
 
 	return (
 		<div className={css.page}>
@@ -471,7 +485,7 @@ const Favorites = ({onSelectItem, onSelectPerson, onSelectSeerrItem, onHome, bac
 
 			<div className={css.content}>
 				<div className={css.header}>
-					<div className={css.title}>{$L('Favorites')}</div>
+					<div className={css.title}>{myList ? $L('My List') : $L('Favorites')}</div>
 					<div className={css.itemCount}>{displayTotal} {$L('Items')}</div>
 				</div>
 
@@ -521,7 +535,7 @@ const Favorites = ({onSelectItem, onSelectPerson, onSelectSeerrItem, onHome, bac
 					</div>
 				)}
 
-				{isHome && tabBarTabs.length > 0 && (
+				{isHome && !myList && tabBarTabs.length > 0 && (
 					<div className={css.tabRow} onKeyDown={handleTabsKeyDown} onFocus={keepFocusInView}>
 						<DetailsTabBar
 							tabs={tabBarTabs}

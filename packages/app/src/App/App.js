@@ -1894,7 +1894,16 @@ const AppContent = (props) => {
 		revalidateSession(true);
 	}, [revalidateSession]);
 
+	// Local build: "My List" is the Favorites screen narrowed to the watchlist tab.
+	const [favoritesMode, setFavoritesMode] = useState(null);
+
 	const handleOpenFavorites = useCallback(() => {
+		setFavoritesMode(null);
+		navigateTo(PANELS.FAVORITES);
+	}, [navigateTo]);
+
+	const handleOpenMyList = useCallback(() => {
+		setFavoritesMode('watchlist');
 		navigateTo(PANELS.FAVORITES);
 	}, [navigateTo]);
 
@@ -2392,7 +2401,7 @@ const AppContent = (props) => {
 			case PANELS.BROWSE: return 'home';
 			case PANELS.SEARCH: return 'search';
 			case PANELS.SETTINGS: return 'settings';
-			case PANELS.FAVORITES: return 'favorites';
+			case PANELS.FAVORITES: return favoritesMode === 'watchlist' ? 'mylist' : 'favorites';
 			case PANELS.GENRES: return 'genres';
 			case PANELS.SEERR_DISCOVER:
 			case PANELS.SEERR_REQUESTS:
@@ -2436,6 +2445,7 @@ const AppContent = (props) => {
 					onShuffle={handleShuffle}
 					onGenres={handleOpenGenres}
 					onFavorites={handleOpenFavorites}
+					onMyList={handleOpenMyList}
 					onLiveTv={handleOpenLiveTv}
 					onDiscover={handleOpenSeerr}
 					onCalendar={handleOpenCalendar}
@@ -2459,6 +2469,7 @@ const AppContent = (props) => {
 					onShuffle={handleShuffle}
 					onGenres={handleOpenGenres}
 					onFavorites={handleOpenFavorites}
+					onMyList={handleOpenMyList}
 					onLiveTv={handleOpenLiveTv}
 					onDiscover={handleOpenSeerr}
 					onCalendar={handleOpenCalendar}
@@ -2534,7 +2545,7 @@ const AppContent = (props) => {
 						<Panel />
 						<Panel>
 							{panelIndex === PANELS.FAVORITES && (
-								<Favorites onSelectItem={handleSelectItem} onSelectPerson={handleSelectPerson} onSelectSeerrItem={handleSelectSeerrItem} onHome={handleHome} backHandlerRef={backHandlerRef} />
+								<Favorites key={favoritesMode || 'favorites'} initialTab={favoritesMode} onSelectItem={handleSelectItem} onSelectPerson={handleSelectPerson} onSelectSeerrItem={handleSelectSeerrItem} onHome={handleHome} backHandlerRef={backHandlerRef} />
 							)}
 						</Panel>
 						<Panel>
