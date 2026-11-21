@@ -124,7 +124,7 @@ const Sidebar = ({
 	// standing alone, so even at a low opacity the labels never sit on the busy art behind.
 	const railStyle = useMemo(() => {
 		const overlay = toCssColorWithAlpha(resolveOverlayColor(settings.navbarColor), (settings.navbarOpacity ?? 50) / 100);
-		return {background: `linear-gradient(${overlay}, ${overlay}), rgba(10, 12, 20, 0.9)`};
+		return {background: `linear-gradient(${overlay}, ${overlay}), rgba(10, 12, 20, 0.96)`};
 	}, [settings.navbarColor, settings.navbarOpacity]);
 
 	const handleNavKeyDown = useCallback((e) => {
