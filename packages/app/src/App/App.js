@@ -123,6 +123,7 @@ const PdfReader = lazy(() => import('../components/PdfReader'));
 
 import '../styles/perf-overrides.less';
 import css from './App.module.less';
+import {clearSearchReturn} from '../views/Search/searchReturn';
 
 // How long to wait before each new read of the libraries while a server hasn't answered.
 const LIBRARY_RETRY_DELAYS_MS = [3000, 8000, 20000, 45000];
@@ -1821,10 +1822,12 @@ const AppContent = (props) => {
 	// Discover's Search lands on the Requests tab once a search has request results.
 	const [searchPrefersRequests, setSearchPrefersRequests] = useState(false);
 	const handleOpenSearch = useCallback(() => {
+		clearSearchReturn();
 		setSearchPrefersRequests(false);
 		navigateTo(PANELS.SEARCH);
 	}, [navigateTo]);
 	const handleOpenRequestSearch = useCallback(() => {
+		clearSearchReturn();
 		setSearchPrefersRequests(true);
 		navigateTo(PANELS.SEARCH);
 	}, [navigateTo]);

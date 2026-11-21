@@ -39,6 +39,7 @@ import {
 } from './searchWindow';
 
 import css from './Search.module.less';
+import {handOverSearchReturn, noteSearchPick, takeSearchReturn} from './searchReturn';
 
 const SpottableDiv = Spottable('div');
 const SpottableButton = Spottable('button');
@@ -130,19 +131,26 @@ const Search = ({onSelectItem, onSelectSeerrItem, onSelectPerson, onSelectGame, 
 	const {isEnabled: seerrEnabled, api: seerrApi, displayName: seerrName, pluginInfo} = useSeerr();
 	const smartSearchOn = !!settings.useMoonfinPlugin && pluginInfo?.smartSearchEnabled === true;
 
-	const [query, setQuery] = useState('');
+	// Local build: coming back from a result starts from what the screen showed then.
+	const [restored] = useState(takeSearchReturn);
+	const [query, setQuery] = useState(restored?.query ?? '');
 	const [isLoading, setIsLoading] = useState(false);
-	const [groups, setGroups] = useState([]);
-	const [seerrResults, setSeerrResults] = useState([]);
-	const [gameResults, setGameResults] = useState([]);
-	const [smartResults, setSmartResults] = useState(NO_SMART_RESULTS);
-	const [activeTab, setActiveTab] = useState('all');
+	const [groups, setGroups] = useState(restored?.groups ?? []);
+	const [seerrResults, setSeerrResults] = useState(restored?.seerrResults ?? []);
+	const [gameResults, setGameResults] = useState(restored?.gameResults ?? []);
+	const [smartResults, setSmartResults] = useState(restored?.smartResults ?? NO_SMART_RESULTS);
+	const [activeTab, setActiveTab] = useState(restored?.activeTab ?? 'all');
 	const [searchInputFocused, setSearchInputFocused] = useState(false);
 	const searchInputRef = useRef(null);
 	// The row in focus goes by id rather than position, so a row that arrives late
 	// above it doesn't move the mounted window off it.
-	const [activeRowId, setActiveRowId] = useState(null);
-	const [visibleCardCounts, setVisibleCardCounts] = useState({});
+	const [activeRowId, setActiveRowId] = useState(restored?.activeRowId ?? null);
+	const [visibleCardCounts, setVisibleCardCounts] = useState(restored?.visibleCardCounts ?? {});
+	const shownRef = useRef(null);
+	shownRef.current = {query, groups, seerrResults, gameResults, smartResults, activeTab, activeRowId, visibleCardCounts};
+	const notePick = useCallback((node) => {
+		noteSearchPick(shownRef.current, node?.getAttribute?.('data-spotlight-id'));
+	}, []);
 	const [recentSearches, saveRecentSearches] = useStorage(RECENT_SEARCHES_KEY, []);
 
 	// doSearch records into this list, so it reads the current value through a
@@ -468,8 +476,12 @@ const Search = ({onSelectItem, onSelectSeerrItem, onSelectPerson, onSelectGame, 
 	}, [allRows]);
 
 	useEffect(() => {
-		setTimeout(() => Spotlight.focus('search-input'), 100);
-	}, []);
+		setTimeout(() => {
+			if (restored?.focusId && Spotlight.focus(restored.focusId)) return;
+			Spotlight.focus('search-input');
+		}, 100);
+		return handOverSearchReturn;
+	}, [restored]);
 
 	// Keeps people that answer after the screen closed from landing on it.
 	useEffect(() => () => {
@@ -611,6 +623,7 @@ const Search = ({onSelectItem, onSelectSeerrItem, onSelectPerson, onSelectGame, 
 	// One click handler for every card keeps a stable reference across the grid
 	// instead of a closure per card.
 	const handleCardClick = useCallback((e) => {
+		notePick(e.currentTarget);
 		const {kind, id, mediaType} = e.currentTarget.dataset;
 		if (kind === 'seerr') {
 			// The route the discover and browse rows take. It opens the real library
@@ -622,9 +635,12 @@ const Search = ({onSelectItem, onSelectSeerrItem, onSelectPerson, onSelectGame, 
 		}
 		const libraryItem = jellyfinItemById(id);
 		if (libraryItem) handleSelectJellyfin(libraryItem);
-	}, [jellyfinItemById, seerrResults, smartResults, onSelectSeerrItem, handleSelectJellyfin]);
+	}, [notePick, jellyfinItemById, seerrResults, smartResults, onSelectSeerrItem, handleSelectJellyfin]);
 
-	const handleGameSelect = useCallback((game) => onSelectGame?.(game._library, game), [onSelectGame]);
+	const handleGameSelect = useCallback((game) => {
+		notePick(typeof document === 'undefined' ? null : document.activeElement);
+		onSelectGame?.(game._library, game);
+	}, [notePick, onSelectGame]);
 
 	// Holding OK on a library result opens its menu. A Seerr or game result has none.
 	const itemAtCard = useCallback((target) => {
