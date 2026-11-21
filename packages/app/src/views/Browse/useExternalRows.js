@@ -9,6 +9,7 @@ import {seasonalCountryParam} from '../../utils/seasonalRow';
 import {resolveDeviceCountry} from '../../utils/deviceCountry';
 import {isExternalRowAvailable} from '../../utils/homeRowGates';
 import {settleSections} from './browseCache';
+import {rowVisibleTo} from '../../utils/localSeededRows';
 
 // Owned titles become library items so they open and play without Seerr, the rest open in Seerr.
 const loadWatchingNowRow = async (forceRefresh = false) => {
@@ -37,7 +38,7 @@ const withRow = (rows, row) => {
 // Radarr and Sonarr calendars. Items arrive as provider ids, so every row is resolved against
 // the local library first: what the server owns becomes playable, the rest falls back to Seerr.
 // The rows still on their way come back as [pending], so they can hold their place.
-const useExternalRows = ({settings, homeRows, kidsMode, pluginInfo = null, serverType}) => {
+const useExternalRows = ({settings, homeRows, kidsMode, pluginInfo = null, serverType, userId = null}) => {
 	const [externalRows, setExternalRows] = useState([]);
 	const [pending, setPending] = useState([]);
 	// Only what the rows depend on, so a fresh ping with the same answers doesn't reload them.
@@ -56,7 +57,7 @@ const useExternalRows = ({settings, homeRows, kidsMode, pluginInfo = null, serve
 		const shown = (r) => r.enabled && isExternalRowAvailable(r.id, {settings: keys, pluginInfo: info, serverType}) === true;
 		const presetConfigs = getExternalHomeRowConfigs();
 		const enabledPresets = rows.filter((r) => presetConfigs.some((c) => c.id === r.id) && shown(r)).map((r) => r.id);
-		const customRows = kidsMode || !settings.useMoonfinPlugin ? [] : (settings.customHomeRows || []).filter((r) => r.enabled);
+		const customRows = kidsMode || !settings.useMoonfinPlugin ? [] : (settings.customHomeRows || []).filter((r) => r.enabled && rowVisibleTo(r, userId));
 		const radarrEnabled = rows.some((r) => r.id === 'radarr_calendar' && shown(r));
 		const sonarrEnabled = rows.some((r) => r.id === 'sonarr_calendar' && shown(r));
 		const calendarsEnabled = radarrEnabled || sonarrEnabled;
@@ -208,7 +209,7 @@ const useExternalRows = ({settings, homeRows, kidsMode, pluginInfo = null, serve
 		settings.uiLanguage, hasPlugin, tmdbAvailable, mdblistAvailable, calendarAvailable, discoverChartsSupported, serverType,
 		settings.tmdbApiKey, settings.mdblistApiKey,
 		settings.seasonalRowCountry, settings.seasonalRowHiddenHolidays, settings.seasonalRowAllYear,
-		settings.mergeRadarrSonarrCalendars,
+		settings.mergeRadarrSonarrCalendars, userId,
 		settings.radarrCalendarShowCinema, settings.radarrCalendarShowDigital, settings.radarrCalendarShowPhysical,
 		settings.radarrCalendarShowDate, settings.sonarrCalendarShowDate, settings.sonarrCalendarShowEpisodeInfo,
 		settings.radarrCalendarHideDownloaded, settings.sonarrCalendarHideDownloaded, settings.dateFormat,

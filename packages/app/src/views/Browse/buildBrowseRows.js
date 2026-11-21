@@ -11,6 +11,7 @@ import {SERVER_TO_TV_ROW, TV_TO_SERVER_ROW} from '../../utils/homeLayout';
 import {FAVORITE_ROW_CONFIGS, isHiddenByMap, parseHiddenMap} from './browseFilters';
 import {ROW_MAX_ITEMS} from './rowPaging';
 import {isRowEnabledBySetting} from '../../utils/homeRowGates';
+import {seededRowOrder} from '../../utils/localSeededRows';
 
 // Titles are resolved on every build rather than stored, so a row that came out of the cache
 // is named in the language being read now.
@@ -194,7 +195,7 @@ const orderRows = (rows, rowOrderMap) => {
 					Number.isFinite(sonarrOrder) ? sonarrOrder : Number.MAX_SAFE_INTEGER
 				);
 			} else if (row.isCustomRow) {
-				order = 6000 + index;
+				order = seededRowOrder(row.id, rowOrderMap, continueOrder, index) ?? 6000 + index;
 			}
 			if (!Number.isFinite(order)) {
 				order = row.isPluginRow ? 2000 + index : 1000 + index;

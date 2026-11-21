@@ -38,6 +38,7 @@ import {
 export {DEFAULT_HOME_ROWS, TV_TO_SERVER_ROW, SERVER_TO_TV_ROW};
 
 import {defaultSettings} from './defaultSettings';
+import {applySeededRows} from '../utils/localSeededRows';
 
 export {defaultSettings};
 
@@ -776,6 +777,9 @@ export function SettingsProvider({children}) {
 				}
 				if (!Array.isArray(stored.customHomeRows)) {
 					stored.customHomeRows = [];
+					migrated = true;
+				}
+				if (applySeededRows(stored)) {
 					migrated = true;
 				}
 				if (!stored.visualTheme) {
