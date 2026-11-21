@@ -5,6 +5,8 @@ import {formatClockTime, shiftedNow} from '../../utils/clock';
 import * as jellyfinApi from '../../services/jellyfinApi';
 import ScreensaverGradient, {isGradientBackdrop} from './ScreensaverGradient';
 import ScreensaverRunner from './ScreensaverRunner';
+import {backdropImageType, pickScreensaverBatch} from './screensaverPicks';
+import {memoryCache} from '../../views/Browse/browseCache';
 import {resolveLayout, startBounce} from './screensaverLayout';
 import css from './Screensaver.module.less';
 
@@ -14,9 +16,6 @@ const BACKDROP_BATCH_SIZE = 60;
 export const RUNNER_BASE_SIZE = 96;
 export const CLOCK_FONT_SIZE = 32;
 
-const SORT_FIELDS = ['DateCreated', 'CommunityRating'];
-const SORT_ORDERS = ['Descending', 'Ascending'];
-const START_OFFSETS = [0, 30, 60, 90];
 const LIBRARY_TYPES = ['movies', 'tvshows'];
 const ITEM_FIELDS = 'ImageTags,BackdropImageTags,ParentBackdropItemId,ParentBackdropImageTags,ParentLogoItemId,ParentLogoImageTag,OfficialRating,Genres';
 
@@ -27,8 +26,6 @@ export const COMPONENT_SIZE = {
 	clock: {width: 200, height: 56},
 	runner: {width: 120, height: 120}
 };
-
-const pickOne = (values) => values[Math.floor(Math.random() * values.length)];
 
 const shuffle = (items) => {
 	for (let i = items.length - 1; i > 0; i--) {
@@ -67,8 +64,9 @@ const loadBackdropBatch = async ({contentType, libraryIds, collectionIds, exclud
 		IncludeItemTypes: includeItemTypesFor(contentType),
 		ExcludeItemTypes: 'BoxSet',
 		Recursive: true,
-		SortBy: pickOne(SORT_FIELDS),
-		SortOrder: pickOne(SORT_ORDERS),
+		// Local build: the server draws from the whole library, rather than one end of a sort.
+		SortBy: 'Random',
+		SortOrder: 'Ascending',
 		Limit: BACKDROP_BATCH_SIZE,
 		Fields: ITEM_FIELDS,
 		EnableTotalRecordCount: false,
@@ -78,19 +76,10 @@ const loadBackdropBatch = async ({contentType, libraryIds, collectionIds, exclud
 		query.MaxOfficialRating = RATING_MAP[maxRating];
 	}
 
-	const startIndex = pickOne(START_OFFSETS);
-
-	const fetchFrom = async (parentId) => {
-		const run = (start) => {
-			const params = {...query, StartIndex: start};
-			if (parentId) params.ParentId = parentId;
-			return jellyfinApi.api.getItems(params).then(result => result?.Items || []);
-		};
-		const page = await run(startIndex);
-		// A random offset can overshoot a small library and come back with nothing,
-		// so the second pass starts from the top.
-		if (page.length === 0 && startIndex > 0) return run(0);
-		return page;
+	const fetchFrom = (parentId) => {
+		const params = {...query, StartIndex: 0};
+		if (parentId) params.ParentId = parentId;
+		return jellyfinApi.api.getItems(params).then(result => result?.Items || []);
 	};
 
 	const batches = parentIds.length > 0
@@ -103,7 +92,10 @@ const loadBackdropBatch = async ({contentType, libraryIds, collectionIds, exclud
 		return !(item.Genres || []).some(genre => excluded.indexOf(genre) !== -1);
 	});
 
-	return items.slice(0, BACKDROP_BATCH_SIZE);
+	return pickScreensaverBatch(items, BACKDROP_BATCH_SIZE, {
+		rowData: memoryCache.rowData,
+		storage: typeof localStorage === 'undefined' ? null : localStorage
+	});
 };
 
 const Screensaver = ({
@@ -300,7 +292,8 @@ const Screensaver = ({
 	const clockAlpha = 1 - (dimmingAlpha * 0.7);
 
 	const backdropId = currentItem ? getBackdropId(currentItem) : null;
-	const backdropUrl = backdropId ? getImageUrl(serverUrl, backdropId, 'Backdrop', {maxWidth: 1920, quality: 80}) : null;
+	const backdropUrl = currentItem?.externalBackdropUrl ||
+		(backdropId ? getImageUrl(serverUrl, backdropId, backdropImageType(currentItem), {maxWidth: 1920, quality: 80}) : null);
 	const displayLogoUrl = croppedLogoUrl || currentItemLogoUrl;
 
 	const renderComponent = () => {
