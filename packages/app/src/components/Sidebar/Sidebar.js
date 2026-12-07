@@ -175,6 +175,10 @@ const Sidebar = ({
 					<SidebarItem Icon={HomeIcon} slot={nextSlot()} label={$L('Home')} onClick={onHome} spotlightId="navbar-home" className={spotlightDefaultClass} />
 					<SidebarItem Icon={SearchIcon} slot={nextSlot()} label={$L('Search')} onClick={onSearch} />
 
+					{showMyList && (
+						<SidebarItem Icon={MyListIcon} slot={nextSlot()} label={$L('My List')} onClick={onMyList} spotlightId="navbar-mylist" />
+					)}
+
 					{showShuffle && (
 						<SidebarItem Icon={ShuffleIcon} slot={nextSlot()} label={$L('Shuffle')} onClick={onShuffle} />
 					)}
@@ -185,10 +189,6 @@ const Sidebar = ({
 
 					{showFavorites && (
 						<SidebarItem Icon={FavoritesIcon} slot={nextSlot()} label={$L('Favorites')} onClick={onFavorites} />
-					)}
-
-					{showMyList && (
-						<SidebarItem Icon={MyListIcon} slot={nextSlot()} label={$L('My List')} onClick={onMyList} spotlightId="navbar-mylist" />
 					)}
 
 					{showLiveTv && (

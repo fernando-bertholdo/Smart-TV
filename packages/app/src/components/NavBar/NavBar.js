@@ -162,6 +162,10 @@ const NavBar = ({
 					<NavPillButton Icon={HomeIcon} slot={nextSlot()} label={$L('Home')} onClick={onHome} spotlightId="navbar-home" isDefault />
 					<NavPillButton Icon={SearchIcon} slot={nextSlot()} label={$L('Search')} onClick={onSearch} spotlightId="navbar-search" />
 
+					{showMyList && (
+						<NavPillButton Icon={MyListIcon} slot={nextSlot()} label={$L('My List')} onClick={onMyList} spotlightId="navbar-mylist" />
+					)}
+
 					{showShuffle && (
 						<NavPillButton Icon={ShuffleIcon} slot={nextSlot()} label={$L('Shuffle')} onClick={onShuffle} spotlightId="navbar-shuffle" />
 					)}
@@ -172,10 +176,6 @@ const NavBar = ({
 
 					{showFavorites && (
 						<NavPillButton Icon={FavoritesIcon} slot={nextSlot()} label={$L('Favorites')} onClick={onFavorites} spotlightId="navbar-favorites" />
-					)}
-
-					{showMyList && (
-						<NavPillButton Icon={MyListIcon} slot={nextSlot()} label={$L('My List')} onClick={onMyList} spotlightId="navbar-mylist" />
 					)}
 
 					{showLiveTv && (
