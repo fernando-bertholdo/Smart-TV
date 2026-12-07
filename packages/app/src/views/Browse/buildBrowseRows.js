@@ -170,7 +170,8 @@ const rowSubtitleFor = (row) => {
 
 // Anything without a place in the stored order goes after the rows that have one, keeping
 // whatever order it arrived in.
-const orderRows = (rows, rowOrderMap) => {
+// [anchorOrderMap] holds only the rows switched on, which seeded custom rows place themselves after.
+const orderRows = (rows, rowOrderMap, anchorOrderMap = rowOrderMap) => {
 	const resumeOrder = rowOrderMap.get('resume');
 	const nextUpOrder = rowOrderMap.get('nextup');
 	const continueOrder = Math.min(
@@ -195,7 +196,7 @@ const orderRows = (rows, rowOrderMap) => {
 					Number.isFinite(sonarrOrder) ? sonarrOrder : Number.MAX_SAFE_INTEGER
 				);
 			} else if (row.isCustomRow) {
-				order = seededRowOrder(row.id, rowOrderMap, continueOrder, index) ?? 6000 + index;
+				order = seededRowOrder(row.id, anchorOrderMap, continueOrder, index) ?? 6000 + index;
 			}
 			if (!Number.isFinite(order)) {
 				order = row.isPluginRow ? 2000 + index : 1000 + index;
@@ -322,7 +323,8 @@ export const buildBrowseRows = ({allRowData, seerrRows, externalRows, homeRowsCo
 		pluginSectionsConfig,
 		favoriteLabelMap
 	});
-	return orderRows([...rows, ...placeholders.map(withSubtitles)], rowOrderMap);
+	const enabledOrderMap = new Map([...rowOrderMap].filter(([id]) => enabledRowIdsSet.has(id)));
+	return orderRows([...rows, ...placeholders.map(withSubtitles)], rowOrderMap, enabledOrderMap);
 };
 
 const sameWatchingNowItem = (next, prev) =>

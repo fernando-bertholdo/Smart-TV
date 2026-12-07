@@ -1,4 +1,4 @@
-import {SEEDED_ROWS, SEEDED_ROWS_KEY, applySeededRows, rowVisibleTo, seedCustomRows, seededRowOrder} from './localSeededRows';
+import {RETIRED_ROWS, SEEDED_ROWS, SEEDED_ROWS_KEY, applySeededRows, rowVisibleTo, seedCustomRows, seededRowOrder} from './localSeededRows';
 
 const memoryStorage = (initial = {}) => {
 	const data = {...initial};
@@ -40,6 +40,15 @@ describe('seeded custom rows', () => {
 		expect(applySeededRows(settings, storage)).toBe(false);
 	});
 
+	it('drops a retired row an earlier build seeded, and never adds it back', () => {
+		const storage = memoryStorage({[SEEDED_ROWS_KEY]: JSON.stringify([...SEEDED_ROWS.map((r) => r.id), ...RETIRED_ROWS])});
+		const settings = {customHomeRows: [{id: 'custom_mf_watchlist_fernando', name: 'Minha watchlist (Letterboxd)'}, {id: 'mine'}]};
+		expect(applySeededRows(settings, storage)).toBe(true);
+		expect(settings.customHomeRows.map((r) => r.id)).toEqual(['mine']);
+		expect(applySeededRows(settings, storage)).toBe(false);
+		expect(SEEDED_ROWS.some((r) => RETIRED_ROWS.includes(r.id))).toBe(false);
+	});
+
 	it('survives an unreadable flag', () => {
 		const storage = memoryStorage({[SEEDED_ROWS_KEY]: 'not json'});
 		const settings = {customHomeRows: []};
@@ -49,9 +58,9 @@ describe('seeded custom rows', () => {
 });
 
 describe('rows for one profile', () => {
-	const row = SEEDED_ROWS.find((r) => r.id === 'custom_mf_watchlist_fernando');
+	const row = {id: 'x', onlyUserId: '6bc358db3fae4dd09db1d4379bce8210'};
 
-	it('shows the Letterboxd row only to its owner, dashes or not', () => {
+	it('shows a row with an owner only to that profile, dashes or not', () => {
 		expect(rowVisibleTo(row, '6bc358db-3fae-4dd0-9db1-d4379bce8210')).toBe(true);
 		expect(rowVisibleTo(row, '6BC358DB3FAE4DD09DB1D4379BCE8210')).toBe(true);
 		expect(rowVisibleTo(row, 'someone-else')).toBe(false);
@@ -71,7 +80,13 @@ describe('rows for one profile', () => {
 describe('seeded row order', () => {
 	it('places seeded rows right after Continue Watching', () => {
 		expect(seededRowOrder('external-custom_mf_top10_filmes_br', new Map(), 3, 0)).toBeCloseTo(3.5);
-		expect(seededRowOrder('external-custom_mf_watchlist_fernando', new Map(), 3, 1)).toBeCloseTo(3.201);
+		expect(seededRowOrder('external-custom_mf_top10_series_br', new Map(), 3, 1)).toBeCloseTo(3.501);
+	});
+
+	it('places the top 10 rows after Minha lista when the profile shows it', () => {
+		const map = new Map([['latest-media', 2], ['seerr_watchlist', 3]]);
+		expect(seededRowOrder('external-custom_mf_top10_filmes_br', map, 0, 0)).toBeCloseTo(3.5);
+		expect(seededRowOrder('external-custom_mf_top10_series_br', map, 0, 1)).toBeCloseTo(3.501);
 	});
 
 	it('places live shows after the second because-you-watched row when there is one', () => {
