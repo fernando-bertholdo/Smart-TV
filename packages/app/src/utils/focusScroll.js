@@ -93,16 +93,31 @@ export const whenStill = (fn) => {
 	window.requestAnimationFrame(() => whenStill(fn));
 };
 
+// Older WebKit engines (Tizen 3 and earlier) only know the prefixed transform and transition, so a slide
+// looks up which names this engine takes once and uses those.
+let slideProps = null;
+const props = () => {
+	if (!slideProps) {
+		const style = typeof document !== 'undefined' ? document.documentElement.style : {};
+		const plain = 'transform' in style || !('webkitTransform' in style);
+		slideProps = plain ?
+			{transform: 'transform', transition: 'transition', css: 'transform', end: 'transitionend'} :
+			{transform: 'webkitTransform', transition: 'webkitTransition', css: '-webkit-transform', end: 'webkitTransitionEnd'};
+	}
+	return slideProps;
+};
+
 const clearSlide = (track) => {
-	track.style.transition = '';
-	track.style.transform = '';
+	const p = props();
+	track.style[p.transition] = '';
+	track.style[p.transform] = '';
 };
 
 const endGlide = (axis, node, glide) => {
 	window.cancelAnimationFrame(glide.frame);
 	if (glide.track) {
 		window.clearTimeout(glide.timer);
-		glide.track.removeEventListener('transitionend', glide.onEnd);
+		glide.track.removeEventListener(glide.endEvent, glide.onEnd);
 	}
 	moving.delete(glide);
 	glides[axis].delete(node);
@@ -168,8 +183,10 @@ const trackOf = (node) => {
 
 // How far a track is currently shifted on an axis by a slide still under way.
 const trackShift = (track, axis) => {
-	if (!track.style.transform) return 0;
-	const value = window.getComputedStyle(track).transform;
+	const p = props();
+	if (!track.style[p.transform]) return 0;
+	const computed = window.getComputedStyle(track);
+	const value = computed[p.transform] || computed.transform;
 	if (!value || value === 'none') return 0;
 	const parts = value.slice(value.indexOf('(') + 1, -1).split(',').map(parseFloat);
 	// matrix(a, b, c, d, tx, ty) or matrix3d(..., tx, ty, tz, 1)
@@ -199,12 +216,13 @@ const slideTrack = (node, axis, track, target, start, duration) => {
 	}
 	const glide = {target, at: target, frame: 0, track};
 	const shift = axis === 'x' ? `translate3d(${distance}px, 0, 0)` : `translate3d(0, ${distance}px, 0)`;
-	track.style.transition = 'none';
-	track.style.transform = shift;
+	const p = props();
+	track.style[p.transition] = 'none';
+	track.style[p.transform] = shift;
 	// Reading layout commits the starting shift, so the transition runs from it.
 	track.getBoundingClientRect();
-	track.style.transition = `transform ${duration}ms ${TRACK_EASE}`;
-	track.style.transform = 'translate3d(0, 0, 0)';
+	track.style[p.transition] = `${p.css} ${duration}ms ${TRACK_EASE}`;
+	track.style[p.transform] = 'translate3d(0, 0, 0)';
 	const done = () => {
 		if (glides[axis].get(node) !== glide) return;
 		clearSlide(track);
@@ -216,7 +234,8 @@ const slideTrack = (node, axis, track, target, start, duration) => {
 	glide.onEnd = (e) => {
 		if (e.target === track) done();
 	};
-	track.addEventListener('transitionend', glide.onEnd);
+	glide.endEvent = p.end;
+	track.addEventListener(p.end, glide.onEnd);
 	glides[axis].set(node, glide);
 	moving.add(glide);
 };
