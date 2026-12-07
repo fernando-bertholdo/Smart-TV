@@ -1,4 +1,5 @@
-// One home row per library type instead of one per library. A title held in two
+// One home row per library type instead of one per library, or, across types, one
+// row for every video library. A title held in two
 // libraries, or on two servers, is kept once, and the newest date wins the
 // ordering across them.
 
@@ -29,14 +30,26 @@ export const genericCollectionLabel = (collectionType) => {
 	}
 };
 
+// Library types whose cards are posters of something to watch, which one row
+// across types can hold side by side. Music, books and Live TV keep their own rows.
+const VIDEO_TYPES = ['movies', 'tvshows', 'shows', 'homevideos', 'musicvideos', 'mixed', ''];
+export const ALL_VIDEO_TYPES = 'all';
+
+// The merged row's title: "Recently Added" across types, "Recently Added Movies" for one type.
+export const mergedRowTitle = (collectionType, oneRowTitle, perTypeTitle) => (
+	collectionType === ALL_VIDEO_TYPES ? oneRowTitle : perTypeTitle.replace('{libraryName}', genericCollectionLabel(collectionType))
+);
+
 // Takes [{lib, items}] and folds them into one group per collection type,
 // ordered by the given date field with undated items last. With foldCopies, as
 // merged libraries show it, two servers' copies of a title are one card that
-// carries the other copies, the newest one leading.
-export const mergeRecentRows = (entries, dateField, {foldCopies: fold = false} = {}) => {
+// carries the other copies, the newest one leading. With acrossTypes, every
+// video library shares one group, collectionType ALL_VIDEO_TYPES.
+export const mergeRecentRows = (entries, dateField, {foldCopies: fold = false, acrossTypes = false} = {}) => {
 	const byType = new Map();
 	for (let i = 0; i < entries.length; i++) {
-		const collectionType = (entries[i].lib?.CollectionType || '').toLowerCase();
+		const libraryType = (entries[i].lib?.CollectionType || '').toLowerCase();
+		const collectionType = acrossTypes && VIDEO_TYPES.includes(libraryType) ? ALL_VIDEO_TYPES : libraryType;
 		let group = byType.get(collectionType);
 		if (!group) {
 			group = {seen: {}, items: []};

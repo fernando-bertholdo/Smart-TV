@@ -11,7 +11,7 @@ import * as seerrApi from '../../services/seerrApi';
 import browseReducer, {browseInitialState, mergeRowsById, replaceRecentRows} from './browseReducer';
 import {BROWSE_ROW_LOADERS, buildLoaderContext, loadDeferredSections, loadLatestAndRecentlyReleased, loadSinceYouWatched, onNowRow} from './browseRowLoaders';
 import {headLengthFor, moreAfter, nextHeadLength, pageableRow, withRowPage} from './rowPaging';
-import {addSeriesProviderIds, genericCollectionLabel, mergeRecentRows} from '../../utils/mergeRecentRows';
+import {addSeriesProviderIds, mergeRecentRows, mergedRowTitle} from '../../utils/mergeRecentRows';
 import {mergeLibrariesByType} from '../../utils/mergedCopies';
 import {normalizeLatestMediaItems} from '../../utils/latestMediaRowNormalizer';
 import {EXCLUDED_COLLECTION_TYPES, filterItemsByExcludedGenres, matchesContentType} from './browseFilters';
@@ -539,6 +539,7 @@ const useBrowseData = ({
 			// answer for another. Series keeps the key rows were stored under before.
 			const releasedType = settings.recentlyReleasedSeriesType;
 			const rowConfigKey = (settings.mergeRecentRowsByType ? 'merged-recent' : 'per-library') +
+				(settings.mergeRecentRowsByType && settings.mergeRecentRowsAcrossTypes === true ? ':across-types' : '') +
 				(releasedType && releasedType !== 'series' ? `:${releasedType}` : '') +
 				(settings.hideWatchedInRecentRows === true ? ':hide-watched' : '') +
 				(unifiedMode && settings.mergeLibrariesByType === true ? ':merged-libraries' : '');
@@ -743,10 +744,11 @@ const useBrowseData = ({
 							await addSeriesProviderIds(entries, (item) => connectionPool.getApiForItem(item) || api);
 							if (cancelled) return;
 						}
-						for (const merged of mergeRecentRows(entries, 'DateCreated', {foldCopies})) {
+						const acrossTypes = settings.mergeRecentRowsAcrossTypes === true;
+						for (const merged of mergeRecentRows(entries, 'DateCreated', {foldCopies, acrossTypes})) {
 							newRows.push({
 								id: `latest-merged-${merged.collectionType}`,
-								title: $L('Recently Added {libraryName}').replace('{libraryName}', genericCollectionLabel(merged.collectionType)),
+								title: mergedRowTitle(merged.collectionType, $L('Recently Added'), $L('Recently Added {libraryName}')),
 								items: merged.items,
 								type: merged.cardType,
 								isLatestRow: true
@@ -866,6 +868,7 @@ const useBrowseData = ({
 		settings.playlistsRowShowEpisodes,
 		settings.uiLanguage,
 		settings.mergeRecentRowsByType,
+		settings.mergeRecentRowsAcrossTypes,
 		settings.mergeLibrariesByType,
 		settings.hideWatchedInRecentRows,
 		settings.recentlyReleasedSeriesType,

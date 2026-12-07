@@ -3,7 +3,7 @@
 
 import $L from '@enact/i18n/$L';
 import {scopedGetItems} from '../../services/libraryScope';
-import {genericCollectionLabel, mergeRecentRows} from '../../utils/mergeRecentRows';
+import {mergeRecentRows, mergedRowTitle} from '../../utils/mergeRecentRows';
 import {latestMediaFetchLimitForCollection, normalizeLatestMediaItems} from '../../utils/latestMediaRowNormalizer';
 
 import {HOME_ROW_ITEM_FIELDS, createApiForServer, getApiKey, getServerType} from '../../services/jellyfinApi';
@@ -202,10 +202,11 @@ export const loadLatestAndRecentlyReleased = async (ctx) => {
 					lib: r.lib,
 					items: normalizeLatestMediaItems(r.latest, {collectionType: r.lib?.CollectionType, limit: 16, hideWatched})
 				}));
-			for (const merged of mergeRecentRows(latestEntries, 'DateCreated')) {
+			const acrossTypes = settings.mergeRecentRowsAcrossTypes === true;
+			for (const merged of mergeRecentRows(latestEntries, 'DateCreated', {acrossTypes})) {
 				rows.push({
 					id: `latest-merged-${merged.collectionType}`,
-					title: $L('Recently Added {libraryName}').replace('{libraryName}', genericCollectionLabel(merged.collectionType)),
+					title: mergedRowTitle(merged.collectionType, $L('Recently Added'), $L('Recently Added {libraryName}')),
 					items: merged.items,
 					type: merged.cardType,
 					isLatestRow: true
@@ -214,10 +215,10 @@ export const loadLatestAndRecentlyReleased = async (ctx) => {
 			const releasedEntries = recentlyReleasedResults
 				.filter((r) => r && r.latest?.Items?.length > 0)
 				.map((r) => ({lib: r.lib, items: r.latest.Items}));
-			for (const merged of mergeRecentRows(releasedEntries, 'PremiereDate')) {
+			for (const merged of mergeRecentRows(releasedEntries, 'PremiereDate', {acrossTypes})) {
 				rows.push({
 					id: `recently-released-merged-${merged.collectionType}`,
-					title: $L('Recently Released {libraryName}').replace('{libraryName}', genericCollectionLabel(merged.collectionType)),
+					title: mergedRowTitle(merged.collectionType, $L('Recently Released'), $L('Recently Released {libraryName}')),
 					items: merged.items,
 					type: merged.cardType,
 					isRecentlyReleasedRow: true
