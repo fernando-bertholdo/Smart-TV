@@ -19,8 +19,9 @@ export const getDetectedPerfTier = () => {
 
 export const getPerfTier = () => overrideTier || getDetectedPerfTier();
 
-// Someone's own choice wins. Otherwise High and Mid glide rows. Low jumps.
-export const smoothScrollingFor = (choice) => (typeof choice === 'boolean' ? choice : getPerfTier() !== 'low');
+// Someone's own choice wins. Otherwise every tier glides: below High the glide is a track slide on the
+// compositor (see glideModeFor), cheap enough for the household's Tizen 3 and 4 sets.
+export const smoothScrollingFor = (choice) => (typeof choice === 'boolean' ? choice : true);
 
 // High glides by writing the scroll offset every frame. Below that a frame glide costs more
 // frames than it saves on a TV that rasters in software, so the row is set in place at once

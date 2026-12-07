@@ -57,13 +57,13 @@ describe('computePerfTier', () => {
 describe('smoothScrollingFor', () => {
 	afterEach(() => applyPerfTier(null));
 
-	test('glides by default on the High and Mid tiers', () => {
+	test('glides by default on every tier', () => {
 		applyPerfTier('high');
 		expect(smoothScrollingFor(null)).toBe(true);
 		applyPerfTier('mid');
 		expect(smoothScrollingFor(null)).toBe(true);
 		applyPerfTier('low');
-		expect(smoothScrollingFor(null)).toBe(false);
+		expect(smoothScrollingFor(null)).toBe(true);
 	});
 
 	test('a choice someone made wins over the tier', () => {
