@@ -206,7 +206,7 @@ export const loadLatestAndRecentlyReleased = async (ctx) => {
 			for (const merged of mergeRecentRows(latestEntries, 'DateCreated', {acrossTypes})) {
 				rows.push({
 					id: `latest-merged-${merged.collectionType}`,
-					title: mergedRowTitle(merged.collectionType, $L('Recently Added'), $L('Recently Added {libraryName}')),
+					title: mergedRowTitle(merged.collectionType, $L('Recently Added'), $L('Recently Added {libraryName}'), merged.libraryName),
 					items: merged.items,
 					type: merged.cardType,
 					isLatestRow: true
@@ -218,7 +218,7 @@ export const loadLatestAndRecentlyReleased = async (ctx) => {
 			for (const merged of mergeRecentRows(releasedEntries, 'PremiereDate', {acrossTypes})) {
 				rows.push({
 					id: `recently-released-merged-${merged.collectionType}`,
-					title: mergedRowTitle(merged.collectionType, $L('Recently Released'), $L('Recently Released {libraryName}')),
+					title: mergedRowTitle(merged.collectionType, $L('Recently Released'), $L('Recently Released {libraryName}'), merged.libraryName),
 					items: merged.items,
 					type: merged.cardType,
 					isRecentlyReleasedRow: true

@@ -162,6 +162,20 @@ describe('track slides', () => {
 		expect(isGliding(node, 'x')).toBe(true);
 	});
 
+	it('holds the lane on its target when the browser scrolls a focused card into view mid-slide', () => {
+		const {node} = tracked(0);
+		glideScroll(node, 'x', 500, 0);
+		// The browser places the newly focused card by where it shows, still shifted by the slide.
+		node.scrollLeft = 840;
+		node.dispatchEvent(new Event('scroll'));
+		expect(node.scrollLeft).toBe(500);
+		jest.advanceTimersByTime(300);
+		// Once the slide is over, the lane scrolls freely again.
+		node.scrollLeft = 700;
+		node.dispatchEvent(new Event('scroll'));
+		expect(node.scrollLeft).toBe(700);
+	});
+
 	it('clears the slide once it has run, so the track keeps its own style', () => {
 		const {node, track} = tracked(0);
 		glideScroll(node, 'x', 400, 0);

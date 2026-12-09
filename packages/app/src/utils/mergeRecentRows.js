@@ -36,8 +36,9 @@ const VIDEO_TYPES = ['movies', 'tvshows', 'shows', 'homevideos', 'musicvideos', 
 export const ALL_VIDEO_TYPES = 'all';
 
 // The merged row's title: "Recently Added" across types, "Recently Added Movies" for one type.
-export const mergedRowTitle = (collectionType, oneRowTitle, perTypeTitle) => (
-	collectionType === ALL_VIDEO_TYPES ? oneRowTitle : perTypeTitle.replace('{libraryName}', genericCollectionLabel(collectionType))
+// A type held in one library goes by that library's name, as per-library rows do; several share the type's label.
+export const mergedRowTitle = (collectionType, oneRowTitle, perTypeTitle, libraryName) => (
+	collectionType === ALL_VIDEO_TYPES ? oneRowTitle : perTypeTitle.replace('{libraryName}', libraryName || genericCollectionLabel(collectionType))
 );
 
 // Takes [{lib, items}] and folds them into one group per collection type,
@@ -52,9 +53,10 @@ export const mergeRecentRows = (entries, dateField, {foldCopies: fold = false, a
 		const collectionType = acrossTypes && VIDEO_TYPES.includes(libraryType) ? ALL_VIDEO_TYPES : libraryType;
 		let group = byType.get(collectionType);
 		if (!group) {
-			group = {seen: {}, items: []};
+			group = {seen: {}, items: [], names: new Set()};
 			byType.set(collectionType, group);
 		}
+		if (entries[i].lib?.Name) group.names.add(entries[i].lib.Name);
 		const items = entries[i].items || [];
 		for (let j = 0; j < items.length; j++) {
 			const item = items[j];
@@ -81,6 +83,7 @@ export const mergeRecentRows = (entries, dateField, {foldCopies: fold = false, a
 		rows.push({
 			collectionType,
 			cardType: collectionType === 'music' ? 'square' : 'portrait',
+			libraryName: group.names.size === 1 ? Array.from(group.names)[0] : null,
 			items: items.slice(0, MERGED_ROW_LIMIT)
 		});
 	});

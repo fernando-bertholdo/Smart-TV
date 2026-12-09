@@ -7,6 +7,8 @@ import {fillExternalItem, needsExternalDetails} from './externalDetails';
 import css from './Browse.module.less';
 
 const FOCUS_ITEM_DEBOUNCE_MS = 400;
+// Longer than the focus debounce plus a slow TV's first paint, so the hint never flashes on the way in.
+const PLACEHOLDER_DELAY_MS = 1200;
 const DETAIL_GENRES_LIMIT = 3;
 
 // Plain text and chips share one bullet separated line: an episode's number and name,
@@ -127,6 +129,18 @@ const DetailSection = forwardRef(({
 	}), [handleFocusItem, clearFocusedItem]);
 
 	focusedItemRef.current = focusedItem;
+
+	// Coming down from the featured banner, the area shows before the first focused card fills it in, and on a slow
+	// TV that gap is long enough to flash the hint. The hint only shows once no card has come for a while.
+	const [hintShown, setHintShown] = useState(false);
+	useEffect(() => {
+		if (focusedItem || browseMode !== 'rows') {
+			setHintShown(false);
+			return undefined;
+		}
+		const timer = setTimeout(() => setHintShown(true), PLACEHOLDER_DELAY_MS);
+		return () => clearTimeout(timer);
+	}, [focusedItem, browseMode]);
 	const logoUrl = focusedItem ? detailLogoUrl(focusedItem, getItemServerUrl(focusedItem)) : null;
 	const showLogo = logoUrl && failedLogoId !== focusedItem.Id;
 	const infoParts = focusedItem ? buildInfoParts(focusedItem) : [];
@@ -162,7 +176,7 @@ const DetailSection = forwardRef(({
 				</>
 			) : (
 				<div className={css.detailPlaceholder}>
-					<p>{$L('Navigate to an item to see details')}</p>
+					{hintShown && <p>{$L('Navigate to an item to see details')}</p>}
 				</div>
 			)}
 		</div>

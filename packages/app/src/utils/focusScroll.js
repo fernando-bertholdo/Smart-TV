@@ -118,6 +118,7 @@ const endGlide = (axis, node, glide) => {
 	if (glide.track) {
 		window.clearTimeout(glide.timer);
 		glide.track.removeEventListener(glide.endEvent, glide.onEnd);
+		node.removeEventListener('scroll', glide.onScroll);
 	}
 	moving.delete(glide);
 	glides[axis].delete(node);
@@ -236,6 +237,13 @@ const slideTrack = (node, axis, track, target, start, duration) => {
 	};
 	glide.endEvent = p.end;
 	track.addEventListener(p.end, glide.onEnd);
+	// The browser scrolls a newly focused card into view by where it shows, and while the track is
+	// shifted that is off by the shift, so it would scroll the rows past their place. The scroller
+	// holds its target until the slide is over.
+	glide.onScroll = () => {
+		if (Math.abs(node[offset] - target) >= 1) node[offset] = target;
+	};
+	node.addEventListener('scroll', glide.onScroll);
 	glides[axis].set(node, glide);
 	moving.add(glide);
 };

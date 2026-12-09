@@ -128,5 +128,15 @@ describe('mergedRowTitle', () => {
 	it('uses the plain title for the row across types and the type for the rest', () => {
 		expect(mergedRowTitle(ALL_VIDEO_TYPES, 'Recently Added', 'Recently Added {libraryName}')).toBe('Recently Added');
 		expect(mergedRowTitle('movies', 'Recently Added', 'Recently Added {libraryName}')).toBe('Recently Added Movies');
+		expect(mergedRowTitle('movies', 'Recently Added', 'Recently Added {libraryName}', 'Filmes 4K')).toBe('Recently Added Filmes 4K');
+	});
+
+	it('names a type held in one library after that library', () => {
+		const rows = mergeRecentRows([
+			{lib: {Id: 'a', Name: 'Filmes', CollectionType: 'movies'}, items: [{Id: '1'}]},
+			{lib: {Id: 'b', Name: 'Séries', CollectionType: 'tvshows'}, items: [{Id: '2'}]},
+			{lib: {Id: 'c', Name: 'Séries Clássicas', CollectionType: 'tvshows'}, items: [{Id: '3'}]}
+		], 'DateCreated');
+		expect(rows.map((r) => r.libraryName)).toEqual(['Filmes', null]);
 	});
 });

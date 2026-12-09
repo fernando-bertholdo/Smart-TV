@@ -748,7 +748,7 @@ const useBrowseData = ({
 						for (const merged of mergeRecentRows(entries, 'DateCreated', {foldCopies, acrossTypes})) {
 							newRows.push({
 								id: `latest-merged-${merged.collectionType}`,
-								title: mergedRowTitle(merged.collectionType, $L('Recently Added'), $L('Recently Added {libraryName}')),
+								title: mergedRowTitle(merged.collectionType, $L('Recently Added'), $L('Recently Added {libraryName}'), merged.libraryName),
 								items: merged.items,
 								type: merged.cardType,
 								isLatestRow: true
