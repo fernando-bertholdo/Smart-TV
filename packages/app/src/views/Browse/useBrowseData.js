@@ -20,6 +20,8 @@ import {withExternalSlides} from './featuredExternal';
 import {readDatedSource, readFeaturedSources, withBarFields} from './featuredSources';
 import {DATED_SOURCES} from '../../utils/mediaBarNewRelease';
 import {shuffleArray} from '../Details/detailsMedia';
+import {episodeAfterFrom, oneCardPerSeries} from './seriesCards';
+import {HOME_ROW_ITEM_FIELDS} from '../../services/jellyfinApi';
 import {withoutBlockedItems} from '../../services/parentalControls';
 import {activeSyncProfile} from '../../context/SettingsContext';
 import {
@@ -63,6 +65,35 @@ const rowLibraries = (libs, latestItemsExcludes, settings) => libs.filter(lib =>
 // Everything the home screen shows and how it gets there. Rows come from three places, the
 // in memory cache, the stored cache and the server, and each one dispatches as it arrives so
 // the screen fills in rather than waiting for the slowest.
+
+// The played episodes the merged row reads its series' last plays from.
+const PLAYED_EPISODES_QUERY = {
+	IncludeItemTypes: 'Episode',
+	Filters: 'IsPlayed',
+	Recursive: true,
+	SortBy: 'DatePlayed',
+	SortOrder: 'Descending',
+	Limit: 100,
+	Fields: 'UserData,SeriesId'
+};
+
+// Leaves one card per series in the lists the merged Continue Watching & Next Up row is built from. A
+// failed lookup leaves the lists as they were.
+const keepOneCardPerSeries = async (api, resumeItems, nextUp, played) => {
+	try {
+		const kept = await oneCardPerSeries({
+			resume: resumeItems?.Items || [],
+			nextUp: nextUp?.Items || [],
+			played: played?.Items || [],
+			episodeAfter: episodeAfterFrom(api, HOME_ROW_ITEM_FIELDS)
+		});
+		return [{...resumeItems, Items: kept.resume}, {...nextUp, Items: kept.nextUp}];
+	} catch (e) {
+		console.warn('[Browse] Failed to keep one card per series:', e);
+		return [resumeItems, nextUp];
+	}
+};
+
 const useBrowseData = ({
 	api,
 	serverUrl,
@@ -258,6 +289,7 @@ const useBrowseData = ({
 		return null;
 	}, [api, serverUrl, accessToken, unifiedMode, getItemServerUrl]);
 
+	const keepsOneCardPerSeries = mergesContinueWatchingNextUp(settings);
 	const refreshVolatileData = useCallback(async (force = false) => {
 		// The load that just ran fetched these rows itself, so Home's first show doesn't fetch them again.
 		if (Date.now() - loadFetchedVolatileRef.current < LOAD_FRESH_MS) return;
@@ -290,10 +322,14 @@ const useBrowseData = ({
 				const shown = (id) => rowsRef.current.find((row) => row.id === id);
 				resumeLimit = headLengthFor(shown('resume'), RESUME_LIMIT);
 				nextUpLimit = headLengthFor(shown('nextup'), NEXT_UP_LIMIT);
-				[resumeItems, nextUp] = await Promise.all([
+				const mergesRows = keepsOneCardPerSeries;
+				let played;
+				[resumeItems, nextUp, played] = await Promise.all([
 					readResume(resumeLimit),
-					readNextUp(nextUpLimit)
+					readNextUp(nextUpLimit),
+					mergesRows ? api.getItems(PLAYED_EPISODES_QUERY).catch(() => null) : null
 				]);
+				if (mergesRows) [resumeItems, nextUp] = await keepOneCardPerSeries(api, resumeItems, nextUp, played);
 			}
 
 			const volatileRows = [];
@@ -330,7 +366,7 @@ const useBrowseData = ({
 		} catch (e) {
 			console.warn('[Browse] Background refresh failed:', e);
 		}
-	}, [api, homeRowsConfig, unifiedMode, cacheOwner, settings.nextUpMaxDays, readResume, readNextUp]);
+	}, [api, homeRowsConfig, unifiedMode, cacheOwner, settings.nextUpMaxDays, keepsOneCardPerSeries, readResume, readNextUp]);
 
 	// Signing in as someone else has to throw the rows away. Leaving the home screen and
 	// coming back must not, and it used to, because an effect runs when it first mounts
@@ -614,21 +650,14 @@ const useBrowseData = ({
 						readResume(RESUME_LIMIT).catch((err) => emptyRowAfter('resume', err)),
 						readNextUp(NEXT_UP_LIMIT).catch((err) => emptyRowAfter('next up', err)),
 						api.getUserConfiguration().catch(() => null),
-						mergesContinueWatchingNextUp(settings) ? api.getItems({
-							IncludeItemTypes: 'Episode',
-							Filters: 'IsPlayed',
-							Recursive: true,
-							SortBy: 'DatePlayed',
-							SortOrder: 'Descending',
-							Limit: 100,
-							Fields: 'UserData,SeriesId'
-						}).catch(() => null) : Promise.resolve(null)
+						mergesContinueWatchingNextUp(settings) ? api.getItems(PLAYED_EPISODES_QUERY).catch(() => null) : Promise.resolve(null)
 					]);
 					libs = results[0].Items || [];
 					resumeItems = results[1];
 					nextUp = results[2];
 					userConfig = results[3];
 					recentlyPlayed = results[4];
+					if (recentlyPlayed) [resumeItems, nextUp] = await keepOneCardPerSeries(api, resumeItems, nextUp, recentlyPlayed);
 				}
 				// A newer load took over while this one waited, so the rows are left to it.
 				if (cancelled) return;
