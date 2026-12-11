@@ -44,6 +44,7 @@ import { unifiedMode } from '../ui/components/library/multiServer.js'
 import { FULL_ROW_READ, ROW_MAX_ITEMS, ROW_PAGE_SIZE, moreAfter, nextHeadLength, extendRow, readFoldedHead } from '../utils/rowPaging.js'
 import { fetchWatchingNow } from '../services/mdblistApi.js'
 import { shuffled } from '../utils/shuffled.js'
+import { episodeAfterFrom, oneCardPerSeries, withoutSeriesShown } from '../utils/seriesCards.js'
 
 const ROW_LIMIT = 20
 const CALENDAR_IDS = ['radarr_calendar', 'sonarr_calendar']
@@ -351,6 +352,8 @@ const LOADERS = {
     const [r, n, played] = await Promise.all([resume(ctx), nextUp(ctx), recentlyPlayed()])
     const part = (got) => ({ n: got.Items.length, more: got.hasMore })
     const parts = { resume: part(r), nextup: part(n) }
+    const cards = await oneCardPerSeries({ resume: r.Items, nextUp: n.Items, played, episodeAfter: episodeAfterFrom(api, HOME_ROW_ITEM_FIELDS) })
+    let shown = []
     const readHead = async () => {
       for (const id of ['resume', 'nextup']) {
         const p = parts[id]
@@ -360,11 +363,17 @@ const LOADERS = {
         const added = got.Items.length > p.n
         p.more = added && got.Items.length < ROW_MAX_ITEMS && got.hasMore
         p.n = Math.max(p.n, got.Items.length)
-        if (added) return { Items: got.Items, hasMore: parts.resume.more || parts.nextup.more }
+        if (added) {
+          // A later page doesn't bring a second card for a series already on the row.
+          const Items = withoutSeriesShown(shown, got.Items)
+          shown = shown.concat(Items)
+          return { Items, hasMore: parts.resume.more || parts.nextup.more }
+        }
       }
       return { Items: [], hasMore: false }
     }
-    const items = mergeContinue(r.Items, n.Items, played).slice(0, ROW_MAX_ITEMS)
+    const items = mergeContinue(cards.resume, cards.nextUp, played).slice(0, ROW_MAX_ITEMS)
+    shown = items
     return [{ ...row('continue-nextup', $L('Continue Watching & Next Up'), items, 'landscape'), readHead, hasMore: items.length < ROW_MAX_ITEMS && (r.hasMore || n.hasMore) }]
   },
   resume: async (ctx) => {
