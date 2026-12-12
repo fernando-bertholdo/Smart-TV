@@ -414,11 +414,11 @@ describe('regional variants and external copies', () => {
 		expect(picked).toBe(external);
 	});
 
-	test('a series pick stays on the embedded track when external files are not preferred', async () => {
+	test('without external files preferred an unnamed series pick lands on the viewer\'s embedded variant', async () => {
 		getSeriesSubtitlePref.mockResolvedValue({language: 'por', title: '', relativeIndex: 0});
 		const picked = await resolveInitialSubtitle({subtitleStreams: [english, ptPT, ptBR, external]}, {Id: 'e2', SeriesId: 's1'}, undefined,
 			settings, audio);
-		expect(picked).toBe(ptPT);
+		expect(picked).toBe(ptBR);
 	});
 
 	test('a remembered pick for this very item is left alone', async () => {
@@ -426,5 +426,31 @@ describe('regional variants and external copies', () => {
 		const picked = await resolveInitialSubtitle({subtitleStreams: [english, ptPT, ptBR, external]}, {Id: 'e2', SeriesId: 's1'}, undefined,
 			{...settings, preferExternalSubtitles: true}, audio);
 		expect(picked).toBe(ptBR);
+	});
+});
+
+describe('series pick across episodes that order the variants differently', () => {
+	const br = {index: 30, language: 'por', title: 'Português (Brasil)', isExternal: false};
+	const pt = {index: 31, language: 'por', title: 'Português', isExternal: false};
+	const settings = {subtitleMode: 'foreign', subtitleLanguage: 'por', audioLanguage: 'por', uiLanguage: 'pt-BR', preferExternalSubtitles: true};
+	const audio = {language: 'eng'};
+	const ep = {Id: 'e1', SeriesId: 's1'};
+
+	test('a remembered Brazilian track stays Brazilian when this episode lists it first', async () => {
+		getSeriesSubtitlePref.mockResolvedValue({language: 'por', title: 'portuguese brazilian', relativeIndex: 1});
+		const picked = await resolveInitialSubtitle({subtitleStreams: [br, pt]}, ep, undefined, settings, audio);
+		expect(picked).toBe(br);
+	});
+
+	test('an unnamed remembered track lands on the viewer\'s variant', async () => {
+		getSeriesSubtitlePref.mockResolvedValue({language: 'por', title: '', relativeIndex: 1});
+		const picked = await resolveInitialSubtitle({subtitleStreams: [br, pt]}, ep, undefined, settings, audio);
+		expect(picked).toBe(br);
+	});
+
+	test('a remembered European track is a deliberate pick and stays', async () => {
+		getSeriesSubtitlePref.mockResolvedValue({language: 'por', title: 'portuguese (european)', relativeIndex: 1});
+		const picked = await resolveInitialSubtitle({subtitleStreams: [br, pt]}, ep, undefined, settings, audio);
+		expect(picked).toBe(pt);
 	});
 });
