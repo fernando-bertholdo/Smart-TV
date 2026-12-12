@@ -173,19 +173,35 @@ const audioIsNative = (audioStream, settings) => {
 };
 
 // The series record keeps a track by language, name and place among its
-// language, and an episode can list that language twice, once inside the file and
-// once as a file beside it. With external files preferred, the external one in the
-// same language and of the same kind stands in, so a remembered place never lands
-// on an embedded track the viewer said they'd rather not use.
-const preferExternalTwin = (streams, saved, settings) => {
-	if (settings.preferExternalSubtitles !== true || isExternal(saved)) return saved;
+// language, and episodes don't agree on either. One lists that language twice,
+// once inside the file and once as a file beside it, another lists Portugal's
+// Portuguese before Brazil's where the last one had them the other way round, so
+// the remembered place can land on the wrong copy. With external files preferred,
+// the external one in the same language and of the same kind stands in. Failing
+// that, when the remembered track was the viewer's own country's variant, or went
+// by no name at all, the track named for that country does.
+const refineSeriesPick = (streams, saved, pref, settings) => {
 	const language = getLanguage(saved);
 	if (!normalizeLanguageCode(language)) return saved;
 	const forced = isForcedTrack(saved);
-	const twins = streams.filter((s) => isExternal(s) && isForcedTrack(s) === forced &&
-		languageMatches(getLanguage(s), language));
-	if (!twins.length) return saved;
-	return bestSubtitle(twins, language, {preferExternalSubtitles: true, region: viewerRegion(settings.uiLanguage)}) || saved;
+	const sameKind = streams.filter((s) => isForcedTrack(s) === forced && languageMatches(getLanguage(s), language));
+	const region = viewerRegion(settings.uiLanguage);
+
+	if (settings.preferExternalSubtitles === true && !isExternal(saved)) {
+		const twins = sameKind.filter(isExternal);
+		if (twins.length) return bestSubtitle(twins, language, {preferExternalSubtitles: true, region}) || saved;
+	}
+
+	if (region && !streamNamesRegion(saved, region)) {
+		const title = String(pref?.title || '').trim();
+		if (!title || streamNamesRegion({title}, region)) {
+			const named = sameKind.filter((s) => streamNamesRegion(s, region));
+			if (named.length) {
+				return bestSubtitle(named, language, {preferExternalSubtitles: settings.preferExternalSubtitles === true, region}) || saved;
+			}
+		}
+	}
+	return saved;
 };
 
 /**
@@ -239,7 +255,7 @@ export const resolveInitialSubtitle = async (result, item, initialSubtitleIndex,
 		if (matched === -1) return null;
 		if (matched !== null) {
 			const savedStream = streams.find((s) => s.index === matched);
-			if (savedStream) return preferExternalTwin(streams, savedStream, settings);
+			if (savedStream) return refineSeriesPick(streams, savedStream, seriesPref, settings);
 		}
 	}
 
