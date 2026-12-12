@@ -109,3 +109,51 @@ test('opened anywhere else, a search with requests stays on All', async () => {
 	await answer([{id: 1, mediaType: 'movie', title: 'Alien'}]);
 	expect(activeTab()).toBe('all');
 });
+
+const tabLabels = () => [...document.querySelectorAll('[data-active] button')].map((b) => b.textContent);
+const rowTitles = () => [...document.querySelectorAll('h2')].map((h) => h.firstChild.textContent);
+
+test('a title only Seerr has still gets a Movies tab and leads the top row', async () => {
+	mockApi.search.mockResolvedValue({Items: []});
+	const answer = pendingSeerr();
+	render(<Search />);
+	await typeQuery('paprika');
+	await answer([
+		{id: 84437, mediaType: 'tv', name: 'Paprika', firstAirDate: '2018-01-01', voteCount: 1},
+		{id: 4977, mediaType: 'movie', title: 'Paprika', releaseDate: '2006-01-01', voteCount: 3118}
+	]);
+	expect(tabLabels()).toEqual(['All: 2', 'Movies: 1', 'Series: 1', 'To request: 2']);
+	expect(rowTitles()[0]).toBe('Top results');
+	// Votes put the 2006 film ahead of the 2018 series.
+	const top = document.querySelector('[data-spotlight-id="search-row-top"]');
+	expect(top.querySelector('[data-kind]').getAttribute('data-id')).toBe('4977');
+});
+
+test('the Movies tab lists library movies and then the ones to request, without the owned copy', async () => {
+	mockApi.search.mockResolvedValue({Items: [{Id: 'm1', Type: 'Movie', Name: 'Alien', ProviderIds: {Tmdb: '348'}}]});
+	const answer = pendingSeerr();
+	render(<Search />);
+	await typeQuery('alien');
+	await answer([
+		{id: 348, mediaType: 'movie', title: 'Alien', voteCount: 15000},
+		{id: 679, mediaType: 'movie', title: 'Aliens', voteCount: 10000}
+	]);
+	fireEvent.click(document.querySelector('[data-id="movies"]'));
+	const cards = [...document.querySelectorAll('[data-spotlight-id="search-grid"] [data-kind]')];
+	expect(cards.map((c) => `${c.getAttribute('data-kind')}:${c.getAttribute('data-id')}`)).toEqual(['jellyfin:m1', 'seerr:679']);
+});
+
+test('a year in the query is not searched as a word and picks that version', async () => {
+	mockApi.search.mockResolvedValue({Items: []});
+	const answer = pendingSeerr();
+	render(<Search />);
+	await typeQuery('oldboy 2013');
+	expect(mockApi.search).toHaveBeenCalledWith('oldboy', expect.anything());
+	expect(mockSeerrSearch).toHaveBeenCalledWith('oldboy');
+	await answer([
+		{id: 670, mediaType: 'movie', title: 'Oldboy', releaseDate: '2003-11-21', voteCount: 10523},
+		{id: 87516, mediaType: 'movie', title: 'Oldboy', releaseDate: '2013-11-27', voteCount: 2242}
+	]);
+	const top = document.querySelector('[data-spotlight-id="search-row-top"]');
+	expect(top.querySelector('[data-kind]').getAttribute('data-id')).toBe('87516');
+});

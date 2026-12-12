@@ -25,6 +25,15 @@ import {showsWatchedCheck} from '../../utils/playedState';
 import {isGameLibrary, resolveGameLibraryId} from '../../utils/gameLibrary';
 import {groupSearchResults, aspectClassForType, isCircleType, filterByName, fetchAllGames, filterGames, searchLibrary} from '../../utils/searchGroups';
 import {foldForSearch} from '../../utils/accentFolding';
+import {
+	libraryTmdbIds,
+	mergedTypeTab,
+	parseSearchIntent,
+	queryLooksDescriptive,
+	rankLibraryItems,
+	rankSeerrResults,
+	topResults
+} from '../../utils/searchRanking';
 import {episodeLine} from '../../utils/liveTvGuide';
 import SpottableInput from '../../components/SpottableInput/SpottableInput';
 import {closeTvKeyboard} from '../../components/TVKeyboard/keyboardBus';
@@ -81,6 +90,13 @@ const SearchIcon = () => (
 	</svg>
 );
 
+// The Movies and Series tabs also hold what can be requested, so each pairs a library group with a
+// Seerr media type.
+const MERGED_TABS = [
+	{key: 'movies', mediaType: 'movie', title: () => $L('Movies')},
+	{key: 'series', mediaType: 'tv', title: () => $L('Series')}
+];
+
 const cardSizeClass = (type) => {
 	const aspect = aspectClassForType(type);
 	if (aspect === 'wide') return {aspect, card: css.cardWide, img: css.imgWide};
@@ -92,7 +108,7 @@ const cardSizeClass = (type) => {
 // the shape that row uses. Games come from GameCard, which sizes itself.
 const placeholderShape = (row) => row.kind === 'game'
 	? {card: css.cardGame, img: css.imgGame}
-	: cardSizeClass(row.kind === 'jellyfin' ? row.items[0]?.Type : 'Movie');
+	: cardSizeClass(row.kind === 'jellyfin' ? row.items[0]?.Type : row.kind === 'mixed' ? row.items[0]?.item?.Type || 'Movie' : 'Movie');
 
 // Resolves with what the search found inside the grace, or null when it is still out.
 const withinGrace = (promise, ms) => Promise.race([
@@ -229,18 +245,22 @@ const Search = ({onSelectItem, onSelectSeerrItem, onSelectPerson, onSelectGame, 
 		}
 
 		const isStudioQuery = q.toLowerCase().startsWith('studio:');
+		// A year or a kind in the query ("oldboy 2003", "série batman") orders the results rather
+		// than being searched as more words.
+		const queryIntent = isStudioQuery ? {text: q, year: null, type: null, anime: false} : parseSearchIntent(q);
+		const searchText = queryIntent.text;
 		setIsLoading(true);
 
 		try {
 			// A people search that fails leaves the other results alone.
 			const peoplePromise = (unifiedMode
-				? connectionPool.searchPeopleAllServers(q, PEOPLE_FETCH_LIMIT)
-				: api.searchPeople(q, PEOPLE_FETCH_LIMIT).then((r) => r?.Items || [])
+				? connectionPool.searchPeopleAllServers(searchText, PEOPLE_FETCH_LIMIT)
+				: api.searchPeople(searchText, PEOPLE_FETCH_LIMIT).then((r) => r?.Items || [])
 			).then(withoutBlockedItems).catch(() => []);
 			const [libraryResult, channels] = await Promise.all([
 				unifiedMode
-					? connectionPool.searchAllServers(q, GLOBAL_FETCH_LIMIT, {foldCopies: foldsCopies}).then((serverItems) => ({Items: serverItems}))
-					: searchLibrary(api, q, GLOBAL_FETCH_LIMIT, serverType),
+					? connectionPool.searchAllServers(searchText, GLOBAL_FETCH_LIMIT, {foldCopies: foldsCopies}).then((serverItems) => ({Items: serverItems}))
+					: searchLibrary(api, searchText, GLOBAL_FETCH_LIMIT, serverType),
 				hasLiveTvRef.current && !isStudioQuery
 					? api.getLiveTvChannels(0, 500).then((r) => r?.Items || []).catch(() => [])
 					: Promise.resolve([])
@@ -258,7 +278,9 @@ const Search = ({onSelectItem, onSelectSeerrItem, onSelectPerson, onSelectGame, 
 			const showResults = (found) => {
 				const all = [...items, ...found];
 				lastResultNamesRef.current = all.map((result) => result.Name).filter(Boolean);
-				setGroups(groupSearchResults(all));
+				// Titles that match the query lead their row, ahead of what the server found through
+				// the overview.
+				setGroups(groupSearchResults(all).map((g) => ({...g, items: rankLibraryItems(g.items, queryIntent)})));
 			};
 			showResults(people || []);
 			if (people === null) {
@@ -285,9 +307,9 @@ const Search = ({onSelectItem, onSelectSeerrItem, onSelectPerson, onSelectGame, 
 			// Gated at the fetch rather than at the render, since the tab list and every tab index
 			// are worked out from whether there are any results.
 			if (seerrEnabled && seerrApi && !isStudioQuery && !isKidsMode(settings)) {
-				seerrApi.search(q).then((res) => {
+				seerrApi.search(searchText).then((res) => {
 					if (requestId !== requestIdRef.current) return;
-					const filtered = (res.results || []).filter((r) => r.mediaType !== 'person').slice(0, SEERR_CAP);
+					const filtered = rankSeerrResults((res.results || []).filter((r) => r.mediaType !== 'person'), queryIntent).slice(0, SEERR_CAP);
 					setSeerrResults(filtered);
 					if (preferRequests && filtered.length > 0) {
 						// Requests arrive after the rest, so the search moves over to them unless another tab was picked.
@@ -422,19 +444,32 @@ const Search = ({onSelectItem, onSelectSeerrItem, onSelectPerson, onSelectGame, 
 		Spotlight.focus('search-input');
 	}, [saveRecentSearches]);
 
+	const intent = useMemo(() => parseSearchIntent(query), [query]);
+	const ownedTmdbIds = useMemo(() => libraryTmdbIds(groups.flatMap((g) => g.items)), [groups]);
+	const topRow = useMemo(() => topResults(groups, seerrResults, intent), [groups, seerrResults, intent]);
+	// Each Movies and Series tab, with the library items first and then what can be requested.
+	const mergedTabs = useMemo(() => MERGED_TABS.map((tab) => ({
+		...tab,
+		items: mergedTypeTab(groups.find((g) => g.key === tab.key), seerrResults, tab.mediaType, ownedTmdbIds)
+	})).filter((tab) => tab.items.length > 0), [groups, seerrResults, ownedTmdbIds]);
+	const requestLabel = $L('To request');
+
 	const totalCount = useMemo(() => (
 		groups.reduce((sum, g) => sum + g.items.length, 0) + seerrResults.length + gameResults.length +
 		smartResults.items.length + smartResults.seerr.length
 	), [groups, seerrResults, gameResults, smartResults]);
 
+	// All, then by kind: Movies and Series hold the library and what can be requested together, the
+	// other kinds follow, and every request result also sits under To request.
 	const tabs = useMemo(() => {
-		const list = [];
-		if (seerrResults.length > 0) list.push({id: 'seerr', label: `${seerrLabel}: ${seerrResults.length}`});
+		const list = [{id: 'all', label: `${$L('All')}: ${totalCount}`}];
+		mergedTabs.forEach((tab) => list.push({id: tab.key, label: `${tab.title()}: ${tab.items.length}`}));
+		groups.filter((g) => !MERGED_TABS.some((tab) => tab.key === g.key))
+			.forEach((g) => list.push({id: g.key, label: `${g.title}: ${g.items.length}`}));
+		if (seerrResults.length > 0) list.push({id: 'seerr', label: `${requestLabel}: ${seerrResults.length}`});
 		if (gameResults.length > 0) list.push({id: 'games', label: `${$L('Games')}: ${gameResults.length}`});
-		list.push({id: 'all', label: `${$L('All')}: ${totalCount}`});
-		groups.forEach((g) => list.push({id: g.key, label: `${g.title}: ${g.items.length}`}));
 		return list;
-	}, [groups, seerrResults.length, gameResults.length, totalCount, seerrLabel]);
+	}, [groups, mergedTabs, seerrResults.length, gameResults.length, totalCount, requestLabel]);
 
 	const hasResults = totalCount > 0;
 
@@ -445,18 +480,25 @@ const Search = ({onSelectItem, onSelectSeerrItem, onSelectPerson, onSelectGame, 
 
 	const handleSelectTab = useCallback((id) => setActiveTab(id), []);
 
-	// Rows shown in the All tab: Smart Search first, then groups, then Seerr, then Games.
+	// Rows shown in the All tab. Top results lead: the titles that answer the query, from the library
+	// and then to request. Smart search follows them for a description ("filme de mafia do coppola")
+	// and goes below the library rows for a title, where the title matches say more.
 	const allRows = useMemo(() => {
-		const rows = [];
-		if (smartResults.items.length > 0) rows.push({id: 'smart', title: $L('Smart Search'), items: smartResults.items, kind: 'jellyfin'});
+		const smartRows = [];
+		if (smartResults.items.length > 0) smartRows.push({id: 'smart', title: $L('Smart Search'), items: smartResults.items, kind: 'jellyfin'});
 		if (smartResults.seerr.length > 0) {
-			rows.push({id: 'smartSeerr', title: $L('Smart Search on {name}').replace('{name}', seerrLabel), items: smartResults.seerr, kind: 'seerr'});
+			smartRows.push({id: 'smartSeerr', title: $L('Smart Search on {name}').replace('{name}', seerrLabel), items: smartResults.seerr, kind: 'seerr'});
 		}
+		const smartFirst = queryLooksDescriptive(query);
+		const rows = [];
+		if (topRow.length > 0) rows.push({id: 'top', title: $L('Top results'), items: topRow, kind: 'mixed'});
+		if (smartFirst) rows.push(...smartRows);
 		groups.forEach((g) => rows.push({id: g.key, title: g.title, items: g.items, kind: 'jellyfin'}));
-		if (seerrResults.length > 0) rows.push({id: 'seerr', title: seerrLabel, items: seerrResults, kind: 'seerr'});
+		if (seerrResults.length > 0) rows.push({id: 'seerr', title: requestLabel, items: seerrResults, kind: 'seerr'});
+		if (!smartFirst) rows.push(...smartRows);
 		if (gameResults.length > 0) rows.push({id: 'games', title: $L('Games'), items: gameResults, kind: 'game'});
 		return rows;
-	}, [groups, seerrResults, gameResults, seerrLabel, smartResults]);
+	}, [groups, seerrResults, gameResults, seerrLabel, requestLabel, smartResults, topRow, query]);
 
 	const activeRowIndex = useMemo(
 		() => Math.max(0, allRows.findIndex((row) => row.id === activeRowId)),
@@ -727,19 +769,23 @@ const Search = ({onSelectItem, onSelectSeerrItem, onSelectPerson, onSelectGame, 
 	), [handleGameSelect]);
 
 	const renderCard = useCallback((kind, item, spotlightId) => {
-		if (kind === 'seerr') return renderSeerrCard(item, spotlightId);
-		if (kind === 'game') return renderGameCard(item, spotlightId);
-		return renderJellyfinCard(item, spotlightId);
+		// A mixed row or tab carries each card's own kind beside it.
+		const [cardKind, cardItem] = kind === 'mixed' ? [item.kind, item.item] : [kind, item];
+		if (cardKind === 'seerr') return renderSeerrCard(cardItem, spotlightId);
+		if (cardKind === 'game') return renderGameCard(cardItem, spotlightId);
+		return renderJellyfinCard(cardItem, spotlightId);
 	}, [renderSeerrCard, renderGameCard, renderJellyfinCard]);
 
 	// The active grid tab (a type group, Seerr, or Games).
 	const gridConfig = useMemo(() => {
 		if (activeTab === 'seerr') return {items: seerrResults, kind: 'seerr'};
 		if (activeTab === 'games') return {items: gameResults, kind: 'game'};
+		const merged = mergedTabs.find((tab) => tab.key === activeTab);
+		if (merged) return {items: merged.items, kind: 'mixed'};
 		const group = groups.find((g) => g.key === activeTab);
 		if (!group) return null;
 		return {items: group.items, kind: 'jellyfin'};
-	}, [activeTab, groups, seerrResults, gameResults]);
+	}, [activeTab, groups, mergedTabs, seerrResults, gameResults]);
 
 	const renderContent = () => {
 		if (activeTab === 'all') {
