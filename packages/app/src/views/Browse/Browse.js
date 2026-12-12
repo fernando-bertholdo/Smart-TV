@@ -46,7 +46,41 @@ import {glideScroll, isGliding, smoothScrollingOn, stopScrollAnimation} from '..
 import {homeRowSpacing, isCarouselRow} from '../../components/MediaCard/modernCardLayout';
 import {rowImageType, rowPeekHeight} from './rowPeek';
 
+import useRequestProgress from '../../hooks/useRequestProgress';
+import {artFor, posterOf, titleOf, visibleRequests} from '../../services/requestProgress';
+import {requestLine} from '../../components/RequestIsland';
+
 import css from './Browse.module.less';
+
+// Local build: the viewer's requests still on their way (and the ones that just arrived), as
+// Seerr cards at the top of Home. Picking one opens its Seerr page, or the library copy once ready.
+const requestsRow = (requests) => {
+	const visible = visibleRequests(requests);
+	if (!visible.length) return null;
+	return {
+		id: 'local-requests-on-the-way',
+		title: 'A caminho',
+		type: 'portrait',
+		isSeerrRow: true,
+		items: visible.map((r) => {
+			const mediaType = r.tipo === 'tv' ? 'tv' : 'movie';
+			const ready = r.etapa === 'pronto';
+			return {
+				Id: `seerr-${mediaType}-${r.tmdb}`,
+				Name: titleOf(r),
+				Type: mediaType === 'movie' ? 'Movie' : 'Series',
+				Subtitle: requestLine(r),
+				_externalPosterUrl: posterOf(r),
+				mediaInfo: {status: ready ? 5 : 3},
+				_seerrLibraryId: ready ? artFor(r)?.libraryId || undefined : undefined,
+				_seerr: true,
+				_seerrType: 'item',
+				_seerrMediaType: mediaType,
+				_seerrRaw: {mediaId: Number(r.tmdb), mediaType}
+			};
+		})
+	};
+};
 
 const FOCUS_DELAY_MS = 100;
 const BACKDROP_SETTLE_MS = 250;
@@ -117,6 +151,7 @@ const Browse = ({
 		return homeRowsConfig.filter((row) => isPickedRow(row) && isPickedRowShown(row, gates, serverUrl, serverType));
 	}, [homeRowsConfig, displayCollectionsRows, displayGenresRows, displayPlaylistsRows, unifiedLibraryMode, serverUrl, serverType]);
 	const {isEnabled: seerrEnabled, isAuthenticated: seerrAuthenticated, user: seerrUser, pluginInfo} = useSeerr();
+	const requestProgress = useRequestProgress(seerrEnabled);
 	const recommendationsSupported = pluginInfo?.recommendationsSupported === true;
 	const seerrUserId = seerrUser?.seerrUserId;
 	const {rows: seerrRows, pending: seerrPending} = useSeerrRows({
@@ -295,11 +330,16 @@ const Browse = ({
 			pendingRows,
 			emptySections
 		});
+		const onTheWay = requestsRow(requestProgress);
+		if (onTheWay) result.unshift(onTheWay);
 		const prev = prevFilteredRowsRef.current;
-		if (sameRowList(prev, result)) return prev;
+		const requestCards = (rows) => (rows?.[0]?.id === 'local-requests-on-the-way'
+			? rows[0].items.map((i) => `${i.Name}|${i.Subtitle}|${i._externalPosterUrl}|${i._seerrLibraryId}`).join('/')
+			: '');
+		if (sameRowList(prev, result) && requestCards(prev) === requestCards(result)) return prev;
 		prevFilteredRowsRef.current = result;
 		return result;
-	}, [allRowData, seerrRows, externalRows, homeRowsConfig, pluginSectionsConfig, rowBuildSettings, pendingSections, pendingRows, emptySections]);
+	}, [allRowData, seerrRows, externalRows, homeRowsConfig, pluginSectionsConfig, rowBuildSettings, pendingSections, pendingRows, emptySections, requestProgress]);
 	// The rows can come back from a cache built before the watched state last moved, so what's
 	// known now is laid over them rather than fetched again.
 	const dataRows = useUserDataRows(builtRows);

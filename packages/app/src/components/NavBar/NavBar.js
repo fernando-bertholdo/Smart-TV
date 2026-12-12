@@ -23,6 +23,7 @@ import {NavMusicPill} from '../MiniMusicPlayer/MiniMusicPlayer';
 import NavLibraries from './NavLibraries';
 import NavPillButton from './NavPillButton';
 import NavUserButton from './NavUserButton';
+import RequestIsland from '../RequestIsland';
 
 import css from './NavBar.module.less';
 
@@ -60,6 +61,7 @@ const NavBar = ({
 	onFriends,
 	music,
 	onOpenMusic,
+	onOpenRequest,
 	hideForTrailer
 }) => {
 	const {settings, activeTheme} = useSettings();
@@ -227,7 +229,8 @@ const NavBar = ({
 			</div>
 
 			<div className={css.navRight}>
-				{showClock && <div className={css.clock}>{clock}</div>}
+				{/* Local build: the clock shares its capsule with the newest request on its way. */}
+				<RequestIsland clock={showClock ? clock : null} onOpenRequest={onOpenRequest} />
 			</div>
 
 			{music && (

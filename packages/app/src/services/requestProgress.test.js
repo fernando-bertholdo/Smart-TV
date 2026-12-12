@@ -1,0 +1,66 @@
+jest.mock('./jellyfinApi', () => ({
+	getApiKey: () => 'tok',
+	getServerUrl: () => 'http://192.168.15.106:8096',
+	getServerType: () => 'jellyfin'
+}));
+jest.mock('./seerrApi', () => ({
+	getMovie: jest.fn(),
+	getTv: jest.fn(),
+	getImageUrl: (p, size) => `https://img/${size}${p}`
+}));
+
+const rp = require('./requestProgress');
+
+const answer = (pedidos) => {
+	global.fetch = jest.fn(() => Promise.resolve({ok: true, status: 200, json: () => Promise.resolve({pedidos})}));
+};
+const req = (etapa, extra = {}) => ({pedido_id: '88', tipo: 'movie', tmdb: '687163', titulo: '', etapa, horarios: {pronto: new Date().toISOString()}, ...extra});
+
+describe('request progress', () => {
+	beforeEach(() => {
+		// The test setup resets mock implementations between tests.
+		require('./seerrApi').getMovie.mockImplementation(() => Promise.resolve({title: 'Devoradores de Estrelas', posterPath: '/p.jpg', mediaInfo: {jellyfinMediaId: 'abc'}}));
+		jest.useFakeTimers();
+		rp.reset();
+	});
+	afterEach(() => {
+		rp.reset();
+		jest.useRealTimers();
+	});
+
+	test('asks the companion next to the Jellyfin server with the viewer token', async () => {
+		answer([]);
+		await rp.refresh();
+		expect(global.fetch).toHaveBeenCalledWith('http://192.168.15.106:8097/v1/pedidos', {headers: {Authorization: 'MediaBrowser Token="tok"'}});
+	});
+
+	test('the first answer is a baseline, later step changes are events', async () => {
+		const events = [];
+		const off = rp.onRequestEvent((e) => events.push(e));
+		answer([req('busca')]);
+		await rp.refresh();
+		expect(events).toHaveLength(0);
+		answer([req('pronto')]);
+		await rp.refresh();
+		expect(events).toHaveLength(1);
+		expect(events[0].previous).toBe('busca');
+		off();
+	});
+
+	test('a server without the companion is not asked again', async () => {
+		global.fetch = jest.fn(() => Promise.resolve({ok: false, status: 404}));
+		await rp.refresh();
+		rp.ensureStarted();
+		expect(global.fetch).toHaveBeenCalledTimes(1);
+	});
+
+	test('steps, fill and the Seerr title in the viewer language', async () => {
+		const r = req('preparo', {progresso: 50});
+		expect(rp.stepOf(r)).toBe('2 de 4');
+		expect(rp.fractionOf(r)).toBeCloseTo(0.625);
+		rp.artFor(r);
+		for (let i = 0; i < 10; i++) await Promise.resolve(); // eslint-disable-line no-await-in-loop
+		expect(rp.titleOf(r)).toBe('Devoradores de Estrelas');
+		expect(rp.selectionFor(req('pronto'))).toEqual({mediaId: 687163, mediaType: 'movie', libraryId: 'abc'});
+	});
+});

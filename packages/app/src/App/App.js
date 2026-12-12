@@ -49,6 +49,8 @@ import {useVersionCheck} from '../hooks/useVersionCheck';
 import UpdateNotification from '../components/UpdateNotification';
 import {ItemMenuProvider} from '../components/ItemContextMenu';
 import SeerrNotificationToast from '../components/SeerrNotificationToast';
+import {onRequestEvent, selectionFor, titleOf, posterOf} from '../services/requestProgress';
+import RequestIsland, {requestLine} from '../components/RequestIsland';
 import ServerMessagesDialog from '../components/ServerMessagesDialog';
 import NavBar from '../components/NavBar';
 import Sidebar from '../components/Sidebar';
@@ -2199,6 +2201,24 @@ const AppContent = (props) => {
 		handleSelectItem(seerrDetailStub(normalized));
 	}, [handleSelectItem]);
 
+	// Local build: the request capsule and the "On the way" row open the title they show.
+	const handleOpenRequest = useCallback((request) => {
+		handleSelectSeerrItem(selectionFor(request));
+	}, [handleSelectSeerrItem]);
+
+	// Local build: a passing banner each time one of the viewer's requests moves a step.
+	const [requestToast, setRequestToast] = useState(null);
+	const dismissRequestToast = useCallback(() => setRequestToast(null), []);
+	useEffect(() => onRequestEvent(({request, subtitleArrived}) => {
+		if (request.meu === false) return;
+		const title = titleOf(request);
+		let body = requestLine(request);
+		if (subtitleArrived) body = 'Legenda em português pronta';
+		else if (request.etapa === 'pronto') body = 'Pronto para assistir';
+		else if (request.texto) body = `${request.texto}${request.detalhe ? ` · ${request.detalhe}` : ''}`;
+		setRequestToast({key: `${request.pedido_id}-${request.etapa}-${Date.now()}`, title, body, image: posterOf(request)});
+	}), []);
+
 	const handleSelectSeerrGenre = useCallback((genreId, genreName, mediaType) => {
 		setSeerrBrowse({browseType: 'genre', item: {id: genreId, name: genreName}, mediaType});
 		navigateTo(PANELS.SEERR_BROWSE);
@@ -2463,7 +2483,12 @@ const AppContent = (props) => {
 					onOpenMusic={handleOpenMusic}
 					hideForTrailer={trailerHidesChrome}
 				/>
-			) : showNavBar ? (
+			) : null}
+			{/* Local build: with the sidebar, request progress floats in the top right corner. */}
+			{showNavBar && settings.navbarPosition === 'left' && panelIndex !== PANELS.PLAYER ? (
+				<RequestIsland floating hidden={trailerHidesChrome} />
+			) : null}
+			{showNavBar && settings.navbarPosition === 'left' ? null : showNavBar ? (
 				<NavBar
 					activeView={getActiveView()}
 					libraries={libraries}
@@ -2485,6 +2510,7 @@ const AppContent = (props) => {
 					onFriends={handleOpenFriends}
 					music={navMusic}
 					onOpenMusic={handleOpenMusic}
+					onOpenRequest={handleOpenRequest}
 					hideForTrailer={trailerHidesChrome || detailsHidesNavbar}
 				/>
 			) : null}
@@ -2862,6 +2888,10 @@ const AppContent = (props) => {
 			<SeerrNotificationToast
 				notification={badgeToasts[0] || null}
 				onDismiss={showNextBadgeToast}
+			/>
+			<SeerrNotificationToast
+				notification={requestToast}
+				onDismiss={dismissRequestToast}
 			/>
 			<SeerrNotificationToast
 				notification={chatToast}
