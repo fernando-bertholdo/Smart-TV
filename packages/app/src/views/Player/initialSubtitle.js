@@ -3,6 +3,7 @@ import {languageMatches, normalizeLanguageCode} from '../../utils/audioLanguage'
 import {fromServerStream, matchSeriesTrackIndex} from '../../utils/seriesTrackPrefs';
 import {isForcedTrack, streamTitleText} from '../../utils/streamTitle';
 import {isTextSubtitleCodec} from '../../utils/subtitleCodecs';
+import {streamNamesRegion, viewerRegion} from '../../utils/subtitleRegion';
 
 const SPECIAL = /\b(commentary|commentaries|jump\s*scare)\b/;
 const SDH = /\b(sdh|cc|hoh|hearing\s*impaired|closed\s*caption)\b/;
@@ -45,8 +46,8 @@ const compare = (left, right) => (left === right ? 0 : (left ? -1 : 1));
  * @param {Array} streams - the subtitle tracks to choose between
  * @param {string} [preferredLanguage]
  * @param {Object} [options] - fallbackLanguage, audioLanguage, preferSdh,
- *   preferTextSubtitles, preferExternalSubtitles, subtitleMode, pgsDirectPlay
- *   and assDirectPlay
+ *   preferTextSubtitles, preferExternalSubtitles, subtitleMode, pgsDirectPlay,
+ *   assDirectPlay and region, the viewer's two letter country
  * @returns {Object|undefined} the track to start on
  */
 export const bestSubtitle = (streams, preferredLanguage, options = {}) => {
@@ -56,6 +57,7 @@ export const bestSubtitle = (streams, preferredLanguage, options = {}) => {
 	const preferSdh = options.preferSdh === true;
 	const preferText = options.preferTextSubtitles === true;
 	const preferExternal = options.preferExternalSubtitles === true;
+	const region = options.region || '';
 	const formats = {
 		pgsDirectPlay: options.pgsDirectPlay !== false,
 		assDirectPlay: options.assDirectPlay !== false
@@ -131,6 +133,14 @@ export const bestSubtitle = (streams, preferredLanguage, options = {}) => {
 		const byStorage = compare(isExternal(left) === preferExternal, isExternal(right) === preferExternal);
 		if (byStorage) return byStorage;
 
+		// Files often carry one track per country under the same language code, a
+		// Brazilian and a European Portuguese say, and list the one the viewer
+		// doesn't read first. The track named for the viewer's own country wins.
+		if (region) {
+			const byRegion = compare(streamNamesRegion(left, region), streamNamesRegion(right, region));
+			if (byRegion) return byRegion;
+		}
+
 		if (!preferSdh) {
 			const bySdh = compare(!isSdh(left), !isSdh(right));
 			if (bySdh) return bySdh;
@@ -162,6 +172,22 @@ const audioIsNative = (audioStream, settings) => {
 	return normalizeLanguageCode(audioStream?.language) === wanted;
 };
 
+// The series record keeps a track by language, name and place among its
+// language, and an episode can list that language twice, once inside the file and
+// once as a file beside it. With external files preferred, the external one in the
+// same language and of the same kind stands in, so a remembered place never lands
+// on an embedded track the viewer said they'd rather not use.
+const preferExternalTwin = (streams, saved, settings) => {
+	if (settings.preferExternalSubtitles !== true || isExternal(saved)) return saved;
+	const language = getLanguage(saved);
+	if (!normalizeLanguageCode(language)) return saved;
+	const forced = isForcedTrack(saved);
+	const twins = streams.filter((s) => isExternal(s) && isForcedTrack(s) === forced &&
+		languageMatches(getLanguage(s), language));
+	if (!twins.length) return saved;
+	return bestSubtitle(twins, language, {preferExternalSubtitles: true, region: viewerRegion(settings.uiLanguage)}) || saved;
+};
+
 /**
  * Works out which subtitle track a fresh playback should start on.
  *
@@ -188,6 +214,7 @@ export const resolveInitialSubtitle = async (result, item, initialSubtitleIndex,
 		preferExternalSubtitles: settings.preferExternalSubtitles === true,
 		pgsDirectPlay: settings.enablePgsRendering !== false,
 		assDirectPlay: settings.assDirectPlay !== false,
+		region: viewerRegion(settings.uiLanguage),
 		subtitleMode
 	});
 
@@ -212,7 +239,7 @@ export const resolveInitialSubtitle = async (result, item, initialSubtitleIndex,
 		if (matched === -1) return null;
 		if (matched !== null) {
 			const savedStream = streams.find((s) => s.index === matched);
-			if (savedStream) return savedStream;
+			if (savedStream) return preferExternalTwin(streams, savedStream, settings);
 		}
 	}
 

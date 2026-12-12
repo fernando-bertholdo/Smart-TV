@@ -380,3 +380,51 @@ describe('detailsSubtitlePosition', () => {
 		expect(await detailsSubtitlePosition(item, source(), settings, {Language: 'jpn'})).toBe(2);
 	});
 });
+
+describe('regional variants and external copies', () => {
+	// The layout of a streaming release: every language embedded, Portugal's
+	// Portuguese listed before Brazil's, and a downloaded file beside it.
+	const ptPT = {index: 31, language: 'por', title: 'Portuguese', isExternal: false};
+	const ptBR = {index: 32, language: 'por', title: 'Portuguese Brazilian', isExternal: false};
+	const external = {index: 43, language: 'por', isExternal: true};
+	const english = {index: 2, language: 'eng', title: 'English', isExternal: false};
+	const settings = {subtitleMode: 'foreign', subtitleLanguage: 'por', audioLanguage: 'por', uiLanguage: 'pt-BR'};
+	const audio = {language: 'eng'};
+
+	test('the external copy wins when external files are preferred', async () => {
+		const picked = await resolveInitialSubtitle({subtitleStreams: [english, ptPT, ptBR, external]}, item, undefined,
+			{...settings, preferExternalSubtitles: true}, audio);
+		expect(picked).toBe(external);
+	});
+
+	test('without an external copy the track named for the viewer\'s country wins', async () => {
+		const picked = await resolveInitialSubtitle({subtitleStreams: [english, ptPT, ptBR]}, item, undefined,
+			{...settings, preferExternalSubtitles: true}, audio);
+		expect(picked).toBe(ptBR);
+	});
+
+	test('with no country to go on the file order stands', () => {
+		expect(bestSubtitle([ptPT, ptBR], 'por', {})).toBe(ptPT);
+	});
+
+	test('a series remembered by place moves to the external copy when external files are preferred', async () => {
+		getSeriesSubtitlePref.mockResolvedValue({language: 'por', title: '', relativeIndex: 0});
+		const picked = await resolveInitialSubtitle({subtitleStreams: [english, ptPT, ptBR, external]}, {Id: 'e2', SeriesId: 's1'}, undefined,
+			{...settings, preferExternalSubtitles: true}, audio);
+		expect(picked).toBe(external);
+	});
+
+	test('a series pick stays on the embedded track when external files are not preferred', async () => {
+		getSeriesSubtitlePref.mockResolvedValue({language: 'por', title: '', relativeIndex: 0});
+		const picked = await resolveInitialSubtitle({subtitleStreams: [english, ptPT, ptBR, external]}, {Id: 'e2', SeriesId: 's1'}, undefined,
+			settings, audio);
+		expect(picked).toBe(ptPT);
+	});
+
+	test('a remembered pick for this very item is left alone', async () => {
+		getItemSubtitlePref.mockResolvedValue(32);
+		const picked = await resolveInitialSubtitle({subtitleStreams: [english, ptPT, ptBR, external]}, {Id: 'e2', SeriesId: 's1'}, undefined,
+			{...settings, preferExternalSubtitles: true}, audio);
+		expect(picked).toBe(ptBR);
+	});
+});
