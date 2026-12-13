@@ -1,7 +1,9 @@
 jest.mock('./jellyfinApi', () => ({
 	getApiKey: () => 'tok',
 	getServerUrl: () => 'http://192.168.15.106:8096',
-	getServerType: () => 'jellyfin'
+	getServerType: () => 'jellyfin',
+	getUserId: () => 'u1',
+	api: {getItem: jest.fn()}
 }));
 jest.mock('./seerrApi', () => ({
 	getMovie: jest.fn(),
@@ -20,6 +22,7 @@ describe('request progress', () => {
 	beforeEach(() => {
 		// The test setup resets mock implementations between tests.
 		require('./seerrApi').getMovie.mockImplementation(() => Promise.resolve({title: 'Devoradores de Estrelas', posterPath: '/p.jpg', mediaInfo: {jellyfinMediaId: 'abc'}}));
+		require('./jellyfinApi').api.getItem.mockImplementation(() => Promise.resolve({UserData: {Played: false, PlaybackPositionTicks: 0}}));
 		jest.useFakeTimers();
 		rp.reset();
 	});
@@ -62,5 +65,59 @@ describe('request progress', () => {
 		for (let i = 0; i < 10; i++) await Promise.resolve(); // eslint-disable-line no-await-in-loop
 		expect(rp.titleOf(r)).toBe('Devoradores de Estrelas');
 		expect(rp.selectionFor(req('pronto'))).toEqual({mediaId: 687163, mediaType: 'movie', libraryId: 'abc'});
+	});
+
+	const settle = async () => {
+		for (let i = 0; i < 12; i++) await Promise.resolve(); // eslint-disable-line no-await-in-loop
+	};
+	const hoursAgo = (h) => new Date(Date.now() - h * 3600 * 1000).toISOString();
+
+	test('a finished request leaves the capsule after an hour and the row after a day', async () => {
+		const old = req('pronto', {horarios: {pronto: hoursAgo(2)}});
+		rp.artFor(old);
+		await settle();
+		expect(rp.visibleRequests([old], 'capsule')).toHaveLength(0);
+		expect(rp.visibleRequests([old], 'row')).toHaveLength(1);
+		const older = req('pronto', {horarios: {pronto: hoursAgo(25)}});
+		expect(rp.visibleRequests([older], 'row')).toHaveLength(0);
+		expect(rp.visibleRequests([req('busca')], 'capsule')).toHaveLength(1);
+	});
+
+	test('a finished request leaves both once the viewer starts watching it', async () => {
+		const r = req('pronto');
+		rp.artFor(r);
+		await settle();
+		answer([r]);
+		await rp.refresh();
+		await settle();
+		expect(rp.visibleRequests(undefined, 'capsule')).toHaveLength(1);
+		require('./jellyfinApi').api.getItem.mockImplementation(() => Promise.resolve({UserData: {PlaybackPositionTicks: 1200000000}}));
+		await rp.refresh();
+		await settle();
+		expect(require('./jellyfinApi').api.getItem).toHaveBeenCalledWith('abc');
+		expect(rp.visibleRequests(undefined, 'capsule')).toHaveLength(0);
+		expect(rp.visibleRequests(undefined, 'row')).toHaveLength(0);
+	});
+
+	test('opening the title clears a finished request, and it stays cleared', async () => {
+		window.localStorage.clear();
+		const r = req('pronto');
+		answer([r]);
+		await rp.refresh();
+		await settle();
+		expect(rp.visibleRequests(undefined, 'row')).toHaveLength(1);
+		rp.dismissTitle({tmdb: 999});
+		expect(rp.visibleRequests(undefined, 'row')).toHaveLength(1);
+		rp.dismissTitle({libraryId: 'abc'});
+		expect(rp.visibleRequests(undefined, 'row')).toHaveLength(0);
+		expect(JSON.parse(window.localStorage.getItem('moonfin_local_requests_seen:u1'))).toEqual(['88']);
+	});
+
+	test('opening a title does not clear a request still on its way', async () => {
+		window.localStorage.clear();
+		answer([req('preparo')]);
+		await rp.refresh();
+		rp.dismissTitle({tmdb: '687163'});
+		expect(rp.visibleRequests(undefined, 'capsule')).toHaveLength(1);
 	});
 });

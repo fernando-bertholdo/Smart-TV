@@ -22,6 +22,7 @@ import {useUserDataVersion} from '../../hooks/useUserDataSync';
 import {isStreamlessStaticSource, probedSources} from '../../utils/placeholderSource';
 import {mergeEpisodeCast, mergeEpisodePeople, resolveParentCast} from '../../utils/episodeCast';
 import {boxSetPeople} from './detailsMedia';
+import {dismissTitle} from '../../services/requestProgress';
 
 // Everything the screen shows about one item. The item itself is fetched first and rendered
 // on its own, then the rows that hang off it fill in behind, because waiting for all of them
@@ -91,6 +92,12 @@ const useDetailsItem = ({itemId, initialItem, effectiveApi, effectiveServerUrl, 
 	const nextUpRequestRef = useRef(0);
 
 	const [item, setItem] = useState(() => seedToShow(initialItem, itemId));
+	// Local build: opening a title the viewer requested clears its "ready" notice.
+	const itemTmdb = item?.ProviderIds?.Tmdb;
+	const itemKey = item?.Id;
+	useEffect(() => {
+		if (itemKey) dismissTitle({tmdb: itemTmdb, libraryId: itemKey});
+	}, [itemKey, itemTmdb]);
 	// Whether what is on screen is still the row it was opened from rather than the record
 	// the server holds, which is what the buttons are properly built from.
 	const [isSeed, setIsSeed] = useState(() => Boolean(seedToShow(initialItem, itemId)));
