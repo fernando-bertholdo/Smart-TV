@@ -24,9 +24,11 @@ import {useUserDataList} from '../../hooks/useUserDataSync';
 import useItemMenuHold, {cardIndexOf} from '../../hooks/useItemMenuHold';
 import {GRID_DIRECTIONS, IMAGE_SIZES, IMAGE_TYPES, LETTERS, capitalize, createGridKeyDown, createToolbarKeyDown, cycleValue, stopPropagation} from '../../utils/gridChrome';
 import {keepFocusInView} from '../../utils/focusScroll';
+import {KEYS} from '../../utils/keys';
 import {PanelContainer} from '../../utils/spotlightContainers';
 
 import FocusedItemHud from './FocusedItemHud';
+import MyListPanel, {matchesListFilter} from './MyListPanel';
 import useFavoriteTabs from './useFavoriteTabs';
 import {WATCHLIST_TAB, cardMetrics, clampTabIndex, currentCard, favoriteCardImage} from './favoriteTabs';
 import {registerThemeSheet} from '../../theme/themeOverrides';
@@ -82,6 +84,26 @@ const handleHomeGridKeyDown = createGridKeyDown(css.grid, 'favorites-active-tab'
 // the toolbar straight to the grid; aimed at the tab row, both keys went nowhere.
 const handleMyListGridKeyDown = createGridKeyDown(css.grid, 'favorites-toolbar');
 const handleMyListToolbarKeyDown = createToolbarKeyDown('favorites-grid');
+
+// Local build: the panel layout of My List. Five poster columns beside the panel, and Up only leaves
+// the grid from its first row, since the first two rows are both on screen before it scrolls.
+const PANEL_COLUMNS = 5;
+const PANEL_ITEM_SIZE = {minWidth: 180, minHeight: 314};
+const PANEL_SPACING = 38;
+const PANEL_FILTERS = [
+	{key: 'all', label: 'All'},
+	{key: 'available', label: 'Available'},
+	{key: 'requested', label: 'Requested titles'}
+];
+const handlePanelGridKeyDown = (e) => {
+	if (e.keyCode !== KEYS.UP) return;
+	const card = e.target.closest ? e.target.closest('[data-index]') : null;
+	const index = card ? parseInt(card.dataset.index, 10) : NaN;
+	if (!(index < PANEL_COLUMNS)) return;
+	e.preventDefault();
+	e.stopPropagation();
+	Spotlight.focus('favorites-toolbar');
+};
 const handleLibraryGridKeyDown = createGridKeyDown(css.grid, 'favorites-letter-hash');
 
 // Local build: initialTab='watchlist' opens the screen as "My List", the watchlist tab alone,
@@ -99,6 +121,8 @@ const Favorites = ({onSelectItem, onSelectPerson, onSelectSeerrItem, onHome, bac
 	const {isEnabled: requestsEnabled, isAuthenticated: requestsSignedIn} = useSeerr();
 	const {settings} = useSettings();
 	const unifiedMode = settings.unifiedLibraryMode && hasMultipleServers;
+	const panelLayout = myList && settings.myListLayout !== 'classic';
+	const [listFilter, setListFilter] = useState('all');
 	const isLegacy = typeof document !== 'undefined' && (' ' + document.documentElement.className + ' ').indexOf(' legacy ') >= 0;
 
 	const [allItems, setAllItems] = useState([]);
@@ -153,7 +177,8 @@ const Favorites = ({onSelectItem, onSelectPerson, onSelectSeerrItem, onHome, bac
 		unifiedMode,
 		enabled: myList || (viewStyleLoaded && isHome),
 		serverType,
-		requestsReady: Boolean(requestsEnabled && requestsSignedIn)
+		requestsReady: Boolean(requestsEnabled && requestsSignedIn),
+		watchlistNewestFirst: panelLayout
 	});
 
 	const {startLetter, handleLetterSelect, items} = useStartLetter({
@@ -175,7 +200,11 @@ const Favorites = ({onSelectItem, onSelectPerson, onSelectSeerrItem, onHome, bac
 
 	// Something here can be played or unfavorited while the screen is up, on this set or another
 	// one, so the cards draw from the items with what's known now laid over them.
-	const displayItems = useUserDataList(isHome ? (activeTab ? itemsByKey[activeTab.key] || [] : []) : items);
+	const allDisplayItems = useUserDataList(isHome ? (activeTab ? itemsByKey[activeTab.key] || [] : []) : items);
+	const displayItems = useMemo(
+		() => (panelLayout && listFilter !== 'all' ? allDisplayItems.filter((item) => matchesListFilter(item, listFilter)) : allDisplayItems),
+		[panelLayout, listFilter, allDisplayItems]
+	);
 	const displayTotal = isHome ? tabsTotalCount : totalCount;
 	const displayLoading = isHome ? tabsLoading : isLoading;
 
@@ -396,6 +425,31 @@ const Favorites = ({onSelectItem, onSelectPerson, onSelectSeerrItem, onHome, bac
 		return getImageUrl(focusedItem._serverUrl || serverUrl, backdropId, 'Backdrop', {maxWidth: 1280, quality: 80});
 	}, [isHome, focusedItem, isLegacy, settings.showHomeBackdrop, serverUrl]);
 
+	// The panel's picture follows focus whatever the backdrop setting says, since it's the panel's own.
+	const panelStillUrl = useMemo(() => {
+		if (!panelLayout) return '';
+		const item = focusedItem || displayItems[0];
+		if (!item) return '';
+		if (item._externalBackdropUrl) return item._externalBackdropUrl;
+		const backdropId = getBackdropId(item);
+		return backdropId ? getImageUrl(item._serverUrl || serverUrl, backdropId, 'Backdrop', {maxWidth: 780, quality: 80}) : '';
+	}, [panelLayout, focusedItem, displayItems, serverUrl]);
+
+	// A filter that leaves only a few cards keeps reading the list, since the cards it wants may be further on.
+	useEffect(() => {
+		if (panelLayout && listFilter !== 'all' && displayItems.length < PANEL_COLUMNS * 3 && allDisplayItems.length < displayTotal) {
+			loadMore(WATCHLIST_TAB.key);
+		}
+	}, [panelLayout, listFilter, displayItems.length, allDisplayItems.length, displayTotal, loadMore]);
+
+	const handleFilterClick = useCallback((ev) => {
+		const key = ev.currentTarget?.dataset?.filter;
+		if (!key) return;
+		setListFilter(key);
+		setFocusedCard(null);
+		gridScrollToRef.current?.({index: 0, animate: false, focus: false});
+	}, []);
+
 	const renderItem = useCallback(({index, ...rest}) => {
 		const isNearEnd = index >= itemsRef.current.length - (isHome ? PAGE_AHEAD : 50);
 		if (isNearEnd) {
@@ -468,10 +522,11 @@ const Favorites = ({onSelectItem, onSelectPerson, onSelectSeerrItem, onHome, bac
 						height={framed ? undefined : posterHeight}
 					/>
 					</PosterBox>
+					{panelLayout && <div className={css.mlCaption}>{item.Name}</div>}
 				</div>
 			</SpottableDiv>
 		);
-	}, [serverUrl, handleItemClick, handleItemFocus, isHome, loadMore, totalCount, isLoading, loadItems, cardType, isRound, posterHeight, unifiedMode]);
+	}, [serverUrl, handleItemClick, handleItemFocus, isHome, loadMore, totalCount, isLoading, loadItems, cardType, isRound, posterHeight, unifiedMode, panelLayout]);
 
 	const sortLabel = $L(sortOption.label);
 	const typeLabel = activeTypeFilter.key === 'all' ? '' : ` · ${$L(activeTypeFilter.label)}`;
@@ -485,6 +540,59 @@ const Favorites = ({onSelectItem, onSelectPerson, onSelectSeerrItem, onHome, bac
 		? $L('Your list is empty. Open a movie or show and choose Add to Watchlist to save it here.')
 		: $L('Sign in to Seerr in Settings to use My List.');
 	const emptyText = myList ? myListEmptyText : isHome ? $L('No favorites yet') : $L('No favorites found');
+
+	if (panelLayout) {
+		return (
+			<div className={`${css.page} ${css.mlPage}`}>
+				<div className={css.mlHeader}>
+					<div className={css.mlTitle}>{$L('My List')}</div>
+					<div className={css.mlCount}>{$L('{count} titles').replace('{count}', displayTotal)}</div>
+				</div>
+				<ToolbarContainer className={css.mlToolbar} spotlightId="favorites-toolbar" onKeyDown={handleMyListToolbarKeyDown}>
+					<SpottableButton className={`${css.mlChip} ${css.mlHome}`} onClick={onHome} spotlightId="favorites-home-btn" aria-label={$L('Home')}>
+						<svg className={css.mlHomeIcon} viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z" /></svg>
+					</SpottableButton>
+					{PANEL_FILTERS.map((filter) => (
+						<SpottableButton
+							key={filter.key}
+							className={`${css.mlChip} ${listFilter === filter.key ? css.mlChipOn : ''}`}
+							onClick={handleFilterClick}
+							data-filter={filter.key}
+							spotlightId={`favorites-filter-${filter.key}`}
+						>
+							{$L(filter.label)}
+						</SpottableButton>
+					))}
+					<div className={css.mlOrder}>{$L('Order')}<span className={css.mlOrderSep}>·</span><b>{$L('Newest in your list')}</b></div>
+				</ToolbarContainer>
+				<MyListPanel item={focusedItem || displayItems[0] || null} backdropUrl={panelStillUrl} />
+				<GridContainer className={css.mlGridBox}>
+					{displayLoading && displayItems.length === 0 ? (
+						<div className={css.loading}><LoadingSpinner /></div>
+					) : displayItems.length === 0 ? (
+						<div className={css.empty}>{listFilter === 'all' ? myListEmptyText : $L('Nothing here with this filter yet.')}</div>
+					) : (
+						<div className={css.gridWrapper} {...menuHold}>
+							<VirtualGridList
+								className={`${css.grid} ${css.mlGrid}`}
+								cbScrollTo={captureGridScrollTo}
+								dataSize={displayItems.length}
+								itemRenderer={renderItem}
+								itemSize={PANEL_ITEM_SIZE}
+								direction="vertical"
+								horizontalScrollbar="hidden"
+								verticalScrollbar="hidden"
+								spacing={PANEL_SPACING}
+								onScrollStop={handleScrollStop}
+								onKeyDown={handlePanelGridKeyDown}
+								spotlightId="favorites-grid"
+							/>
+						</div>
+					)}
+				</GridContainer>
+			</div>
+		);
+	}
 
 	return (
 		<div className={css.page}>

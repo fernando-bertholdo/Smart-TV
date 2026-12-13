@@ -42,7 +42,7 @@ export const addedLine = (item, now = Date.now()) => {
 
 const STATUS_LABEL = {
 	available: () => $L('Available'),
-	requested: () => $L('Requested'),
+	requested: () => $L('Request in progress'),
 	notRequested: () => $L('Not requested yet')
 };
 
