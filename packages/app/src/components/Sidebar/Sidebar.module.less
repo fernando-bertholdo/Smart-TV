@@ -379,6 +379,14 @@
 		box-sizing: content-box;
 		border-radius: 50%;
 		margin-right: 18px;
+		// The chip eases in and out as focus walks the rail, so a move reads as a glide, not a jump.
+		-webkit-transition: background-color 160ms ease-out, fill 160ms ease-out, -webkit-transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+		transition: background-color 160ms ease-out, fill 160ms ease-out, transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+	}
+
+	.sidebarLabel {
+		-webkit-transition: opacity 90ms ease-in, -webkit-transform 90ms ease-in, color 160ms ease-out;
+		transition: opacity 90ms ease-in, transform 90ms ease-in, color 160ms ease-out;
 	}
 
 	.sidebarIconHost {
@@ -390,11 +398,18 @@
 		background: #fff;
 		fill: #111;
 		color: #111;
+		-webkit-transform: scale(1.08);
+		transform: scale(1.08);
 	}
 
 	.sidebarLabel {
 		font-size: 24px;
 		font-weight: 600;
+	}
+
+	&.expanded .sidebarLabel {
+		-webkit-transition: opacity 160ms ease-out 40ms, -webkit-transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1) 40ms, color 160ms ease-out;
+		transition: opacity 160ms ease-out 40ms, transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1) 40ms, color 160ms ease-out;
 	}
 
 	.sidebarItem:focus .sidebarLabel {
