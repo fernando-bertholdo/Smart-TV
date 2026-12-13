@@ -84,6 +84,11 @@ const handleLibraryGridKeyDown = createGridKeyDown(css.grid, 'favorites-letter-h
 // shown even when empty, in the tabbed layout whatever the saved view style is.
 const MY_LIST_TABS = [WATCHLIST_TAB];
 
+// A framed poster sits in a box whose height follows its width at 2:3, which a TV
+// engine without aspect-ratio can only get from padding; the badges and labels
+// sit in the same box, so they line up with the art.
+const PosterBox = ({framed, children}) => (framed ? <div className={css.posterFrame}>{children}</div> : children);
+
 const Favorites = ({onSelectItem, onSelectPerson, onSelectSeerrItem, onHome, backHandlerRef, initialTab = null}) => {
 	const myList = initialTab === WATCHLIST_TAB.key;
 	const {api, serverUrl, hasMultipleServers, serverType} = useAuth();
@@ -411,6 +416,8 @@ const Favorites = ({onSelectItem, onSelectPerson, onSelectSeerrItem, onHome, bac
 		const itemServerUrl = item._serverUrl || serverUrl;
 		const imageUrl = ownUrl || (imageId ? getImageUrl(itemServerUrl, imageId, imgApiType, {maxHeight: 400, quality: 80}) : null);
 		const roundClass = isRound || isPerson ? css.personPoster : '';
+		// A poster keeps its 2:3 shape however wide the grid stretches its cell, so none of the art is cut.
+		const framed = cardType === 'portrait' && !isPerson;
 
 		return (
 			<SpottableDiv
@@ -421,16 +428,17 @@ const Favorites = ({onSelectItem, onSelectPerson, onSelectSeerrItem, onHome, bac
 				data-index={index}
 			>
 				<div className={css.itemCardInner}>
+					<PosterBox framed={framed}>
 					{imageUrl ? (
 						<img
-							className={`${css.poster} ${roundClass}`}
-							style={{height: posterHeight}}
+							className={`${css.poster} ${roundClass} ${framed ? css.framed : ''}`}
+							style={framed ? undefined : {height: posterHeight}}
 							src={imageUrl}
 							alt={item.Name}
 							loading="lazy"
 						/>
 					) : (
-						<div className={`${css.posterPlaceholder} ${roundClass}`} style={{height: posterHeight}}>
+						<div className={`${css.posterPlaceholder} ${roundClass} ${framed ? css.framed : ''}`} style={framed ? undefined : {height: posterHeight}}>
 							<svg viewBox="0 0 24 24" className={css.placeholderIcon}>
 								{isPerson
 									? <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" />
@@ -453,8 +461,9 @@ const Favorites = ({onSelectItem, onSelectPerson, onSelectSeerrItem, onHome, bac
 						serverUrl={itemServerUrl}
 						top={unifiedMode && item._serverName ? 40 : 8}
 						topRight={showsWatchedCheck(item) ? 40 : 8}
-						height={posterHeight}
+						height={framed ? undefined : posterHeight}
 					/>
+					</PosterBox>
 				</div>
 			</SpottableDiv>
 		);

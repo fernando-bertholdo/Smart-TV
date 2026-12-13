@@ -110,15 +110,16 @@ export const clampTabIndex = (index, tabs) => {
 };
 
 // A square is short of its cell width by the margin the card carries, so the
-// picture comes out as wide as it is tall.
+// picture comes out as wide as it is tall. A poster's cell is likewise as wide as
+// a 2:3 poster of its height plus that margin, so the art isn't cut at the sides.
 const CARD_METRICS = {
 	portrait: {
 		posterHeight: {small: 200, medium: 270, large: 350, extraLarge: 440},
 		itemSize: {
-			small: {minWidth: 130, minHeight: 270},
-			medium: {minWidth: 170, minHeight: 340},
-			large: {minWidth: 220, minHeight: 430},
-			extraLarge: {minWidth: 270, minHeight: 530}
+			small: {minWidth: 153, minHeight: 240},
+			medium: {minWidth: 200, minHeight: 310},
+			large: {minWidth: 253, minHeight: 390},
+			extraLarge: {minWidth: 313, minHeight: 480}
 		}
 	},
 	landscape: {
