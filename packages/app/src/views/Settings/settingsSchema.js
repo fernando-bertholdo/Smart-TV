@@ -498,6 +498,7 @@ export const SETTINGS_SCHEMA = [
 					{kind: KIND.OPTION, key: 'navbarPosition', label: () => $L('Navigation Style'), options: getNavPositionOptions, fallback: () => $L('Top Bar'), icon: 'view_sidebar'},
 					{kind: KIND.OPTION, key: 'navbarColor', label: () => $L('Navbar Color'), options: getOverlayColorOptions, fallback: () => $L('Gray'), icon: 'palette', swatch: (ctx) => overlaySwatchColor(ctx.settings.navbarColor), swatchOf: overlaySwatchColor, swatchEdge: true},
 					{kind: KIND.SLIDER, key: 'navbarOpacity', label: () => $L('Navbar Opacity'), min: 0, max: 100, step: 5, format: percent, icon: 'opacity'},
+					{kind: KIND.OPTION, key: 'sidebarRailStyle', label: () => $L('Sidebar Style'), options: () => [{value: 'focus', label: $L('Modern')}, {value: 'classic', label: $L('Classic')}], fallback: () => $L('Modern'), icon: 'view_sidebar', when: (ctx) => ctx.settings.navbarPosition === 'left'},
 					{kind: KIND.TOGGLE, key: 'navbarAlwaysExpanded', label: () => $L('Always Expand Navbar Labels'), desc: () => $L('Always show text labels in the top navigation bar'), icon: 'unfold_more', when: (ctx) => ctx.settings.navbarPosition !== 'left'},
 					{kind: KIND.SECTION, id: 'navButtons', label: () => $L('Buttons')},
 					{kind: KIND.TOGGLE, key: 'showShuffleButton', label: () => $L('Show Shuffle Button'), desc: () => $L('Show the shuffle button in the navigation bar'), icon: 'shuffle'},

@@ -78,6 +78,7 @@ import SpottableInput from '../components/SpottableInput/SpottableInput';
 import TVKeyboard from '../components/TVKeyboard/TVKeyboard';
 import {isTvKeyboardVisible, closeTvKeyboard, subscribeTvKeyboardVisibility} from '../components/TVKeyboard/keyboardBus';
 import useInactivityTimer from '../hooks/useInactivityTimer';
+import useClock from '../hooks/useClock';
 import useSleepAfterIdle from '../hooks/useSleepAfterIdle';
 import useSignInPin from '../hooks/useSignInPin';
 import {useThemeMusic} from '../hooks/useThemeMusic';
@@ -255,6 +256,8 @@ const AppContent = (props) => {
 	}, [settingsLoaded, user?.Id, serverUrl, legacyBlockedRatings, updateSettings]);
 
 	const [panelIndex, setPanelIndex] = useState(PANELS.LOGIN);
+	// Local build: the modern rail hands its clock to the capsule in the top right corner.
+	const floatingClock = useClock(settings.navbarPosition === 'left' && settings.sidebarRailStyle !== 'classic' && settings.showClock !== false);
 
 	// Banners for badges the user just unlocked, shown in turn so they dont stack. The plugin's
 	// grouping setting decides between one banner for the lot and one each.
@@ -2476,6 +2479,7 @@ const AppContent = (props) => {
 					onSyncPlay={settings.syncplayEnabled !== false ? openWatchTogether : undefined}
 					onSettings={handleOpenSettings}
 					onSelectLibrary={handleSelectLibrary}
+					activeView={getActiveView()}
 					onUserMenu={handleOpenAccountModal}
 					onMessages={handleOpenServerMessages}
 					onFriends={handleOpenFriends}
@@ -2486,7 +2490,7 @@ const AppContent = (props) => {
 			) : null}
 			{/* Local build: with the sidebar, request progress floats in the top right corner. */}
 			{showNavBar && settings.navbarPosition === 'left' && panelIndex !== PANELS.PLAYER ? (
-				<RequestIsland floating hidden={trailerHidesChrome} />
+				<RequestIsland floating hidden={trailerHidesChrome} clock={floatingClock || undefined} />
 			) : null}
 			{showNavBar && settings.navbarPosition === 'left' ? null : showNavBar ? (
 				<NavBar

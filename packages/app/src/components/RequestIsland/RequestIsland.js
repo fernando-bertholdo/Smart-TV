@@ -52,7 +52,18 @@ const RequestIsland = ({clock, onOpenRequest, floating = false, hidden = false})
 		if (lead) onOpenRequest?.(lead);
 	}, [lead, onOpenRequest]);
 
-	if (!lead) return clock ? <div className={css.clockOnly}>{clock}</div> : null;
+	if (!lead) {
+		if (!clock) return null;
+		// With the modern rail the clock floats on its own as the corner capsule.
+		if (floating) {
+			return (
+				<div className={`${css.capsule} ${css.floating} ${css.clockCapsule} ${hidden ? css.floatingHidden : ''}`}>
+					<div className={css.clock}>{clock}</div>
+				</div>
+			);
+		}
+		return <div className={css.clockOnly}>{clock}</div>;
+	}
 
 	const more = visible.length > 1 ? ` +${visible.length - 1}` : '';
 	if (floating) {
@@ -64,6 +75,8 @@ const RequestIsland = ({clock, onOpenRequest, floating = false, hidden = false})
 					<div className={css.title}>{`${titleOf(lead)}${moreF}`}</div>
 					<div className={css.line}>{lead.etapa === 'pronto' ? 'Pronto para assistir' : requestLine(lead)}</div>
 				</div>
+				{clock ? <div className={css.divider} /> : null}
+				{clock ? <div className={css.clock}>{clock}</div> : null}
 			</div>
 		);
 	}

@@ -338,3 +338,107 @@
 		text-shadow: 0 0 8px rgba(var(--theme-accent-rgb, 255, 46, 146), 0.35);
 	}
 }
+
+// Local build: the modern rail of the Home redesign. Thin icons sit in round chips; the screen
+// you are on gets a short accent tick at the rail's edge, and focus fills the chip white with a
+// dark icon. Open, the labels are larger over a plain dark panel. Only the chip's colors change
+// on focus, so nothing reflows on the TV.
+.focusRail() {
+	.rail {
+		border-right: 0;
+		box-shadow: none;
+	}
+
+	.navSection {
+		padding: 10px 10px 10px 14px;
+	}
+
+	.sidebarItem {
+		position: relative;
+		padding: 3px;
+		margin: 5px 0;
+		min-height: 0;
+		border: 0;
+		border-radius: 30px;
+		color: rgba(201, 205, 213, 0.85);
+
+		&:hover,
+		&:focus {
+			background: transparent;
+			border-color: transparent;
+			box-shadow: none;
+			color: #fff;
+		}
+	}
+
+	.sidebarIcon {
+		width: 28px;
+		height: 28px;
+		min-width: 28px;
+		padding: 11px;
+		box-sizing: content-box;
+		border-radius: 50%;
+		margin-right: 18px;
+	}
+
+	.sidebarIconHost {
+		margin-right: 18px;
+		border-radius: 50%;
+	}
+
+	.sidebarItem:focus .sidebarIcon {
+		background: #fff;
+		fill: #111;
+		color: #111;
+	}
+
+	.sidebarLabel {
+		font-size: 24px;
+		font-weight: 600;
+	}
+
+	.sidebarItem:focus .sidebarLabel {
+		color: #fff;
+	}
+
+	.current {
+		color: #fff;
+		background: transparent;
+
+		&::before {
+			content: '';
+			position: absolute;
+			left: -12px;
+			top: 30%;
+			bottom: 30%;
+			width: 4px;
+			border-radius: 2px;
+			background: @accent;
+		}
+	}
+
+	.userBtn {
+		padding: 3px;
+		border: 0;
+
+		&:focus {
+			background: transparent;
+			box-shadow: none;
+		}
+	}
+
+	.userBtn:focus .userAvatar,
+	.userBtn:focus .userAvatarImg {
+		box-shadow: 0 0 0 3px #fff;
+	}
+}
+
+// Twice: plain, and under the theme's own prefix, whose rules for the stock rail items are
+// otherwise more specific than these.
+.focusStyle {
+	.focusRail();
+}
+
+:global(html[data-theme-id][data-theme-id]) .focusStyle {
+	.focusRail();
+}

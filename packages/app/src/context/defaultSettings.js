@@ -268,6 +268,9 @@ export const defaultSettings = {
 	exitConfirmation: true,
 	updateNotificationsEnabled: true,
 	navbarPosition: 'top',
+	// Local build: the left rail drawn as in the Home redesign (marked current screen, round focus,
+	// dark open panel, clock in the corner capsule). 'classic' keeps the stock rail.
+	sidebarRailStyle: 'focus',
 	navbarAlwaysExpanded: false,
 	oledMode: 'off',
 	screensaverEnabled: true,

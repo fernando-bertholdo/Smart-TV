@@ -145,6 +145,17 @@ const useHomePeek = ({enabled, isVisible, browseMode, mainContentRef, contentRow
 		if (drawerRef.current) closeDrawer();
 	}, [enabled, isVisible, browseMode, clearPeek, closeDrawer]);
 
+	// Focus leaving the rows, for the side bar or anywhere else, takes the card away with it.
+	useEffect(() => {
+		if (!peek || typeof document === 'undefined') return undefined;
+		const onFocusIn = (e) => {
+			const rows = contentRowsRef.current;
+			if (rows && !rows.contains(e.target)) clearPeek();
+		};
+		document.addEventListener('focusin', onFocusIn);
+		return () => document.removeEventListener('focusin', onFocusIn);
+	}, [peek, clearPeek, contentRowsRef]);
+
 	useEffect(() => () => {
 		clearTimeout(timerRef.current);
 		clearTimeout(pushedRef.current.timer);

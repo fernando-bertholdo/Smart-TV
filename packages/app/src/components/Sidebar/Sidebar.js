@@ -66,6 +66,7 @@ const Sidebar = ({
 	onCalendar,
 	onSettings,
 	onSelectLibrary,
+	activeView = '',
 	onUserMenu,
 	onSyncPlay,
 	onMessages,
@@ -82,7 +83,10 @@ const Sidebar = ({
 	const {socialAvailable, badgeCount: friendsBadge} = useAchievements();
 	// The nav bar has always honoured this; the sidebar rendered the clock
 	// whatever the setting said, and kept it ticking too.
-	const showClock = settings.showClock !== false;
+	// Local build: the modern rail marks the current screen, focuses with a round chip and leaves
+	// the clock to the corner capsule.
+	const focusStyle = settings.sidebarRailStyle !== 'classic';
+	const showClock = settings.showClock !== false && !focusStyle;
 	const clock = useClock(showClock);
 	const {expanded, librariesExpanded, toggleLibraries, handlers} = useSidebarExpansion();
 
@@ -108,7 +112,7 @@ const Sidebar = ({
 		// The rail paints the overlay color on every theme. Only the top bar clears
 		// itself for themes that ask for a transparent nav surface.
 		return {
-			background: 'transparent',
+			background: focusStyle ? 'linear-gradient(90deg, rgba(14, 16, 20, 0.9) 0%, rgba(14, 16, 20, 0.55) 55%, rgba(14, 16, 20, 0) 100%)' : 'transparent',
 			backdropFilter: 'none',
 			WebkitBackdropFilter: 'none',
 			borderBottom: activeTheme.borders.navBorder
@@ -117,15 +121,16 @@ const Sidebar = ({
 			color: toCssColor(activeTheme.colors.onSurface),
 			textShadow: activeTheme.textGlow.length ? activeTheme.textGlow.map(shadowToCss).join(', ') : 'none'
 		};
-	}, [activeTheme]);
+	}, [activeTheme, focusStyle]);
 
 	// The open rail is its own layer under the items, so it can fade and slide in on the compositor
 	// instead of the whole rail repainting at once. The nav color tints a dark base rather than
 	// standing alone, so even at a low opacity the labels never sit on the busy art behind.
 	const railStyle = useMemo(() => {
+		if (focusStyle) return {background: 'linear-gradient(90deg, rgba(14, 16, 20, 0.98) 0%, rgba(14, 16, 20, 0.94) 70%, rgba(14, 16, 20, 0.6) 100%)'};
 		const overlay = toCssColorWithAlpha(resolveOverlayColor(settings.navbarColor), (settings.navbarOpacity ?? 50) / 100);
 		return {background: `linear-gradient(${overlay}, ${overlay}), rgba(10, 12, 20, 0.96)`};
-	}, [settings.navbarColor, settings.navbarOpacity]);
+	}, [focusStyle, settings.navbarColor, settings.navbarOpacity]);
 
 	const handleNavKeyDown = useCallback((e) => {
 		if (e.keyCode === KEYS.RIGHT) {
@@ -156,7 +161,7 @@ const Sidebar = ({
 		<>
 		<div className={`${css.scrim} ${expanded && !hideForTrailer ? css.scrimShown : ''}`} aria-hidden="true" />
 		<SidebarContainer
-			className={`${css.sidebar} ${expanded ? css.expanded : ''} ${hideForTrailer ? css.trailerHidden : ''}`}
+			className={`${css.sidebar} ${focusStyle ? css.focusStyle : ''} ${expanded ? css.expanded : ''} ${hideForTrailer ? css.trailerHidden : ''}`}
 			style={navStyle}
 			onKeyDown={handleNavKeyDown}
 			onMouseEnter={handlers.onMouseEnter}
@@ -172,11 +177,11 @@ const Sidebar = ({
 
 			<div className={css.navSection}>
 				<div className={css.navItems}>
-					<SidebarItem Icon={HomeIcon} slot={nextSlot()} label={$L('Home')} onClick={onHome} spotlightId="navbar-home" className={spotlightDefaultClass} />
-					<SidebarItem Icon={SearchIcon} slot={nextSlot()} label={$L('Search')} onClick={onSearch} />
+					<SidebarItem Icon={HomeIcon} slot={nextSlot()} label={$L('Home')} current={activeView === 'home'} onClick={onHome} spotlightId="navbar-home" className={spotlightDefaultClass} />
+					<SidebarItem Icon={SearchIcon} slot={nextSlot()} label={$L('Search')} current={activeView === 'search'} onClick={onSearch} />
 
 					{showMyList && (
-						<SidebarItem Icon={MyListIcon} slot={nextSlot()} label={$L('My List')} onClick={onMyList} spotlightId="navbar-mylist" />
+						<SidebarItem Icon={MyListIcon} slot={nextSlot()} label={$L('My List')} current={activeView === 'mylist'} onClick={onMyList} spotlightId="navbar-mylist" />
 					)}
 
 					{showShuffle && (
@@ -184,11 +189,11 @@ const Sidebar = ({
 					)}
 
 					{showGenres && (
-						<SidebarItem Icon={GenresIcon} slot={nextSlot()} label={$L('Genres')} onClick={onGenres} />
+						<SidebarItem Icon={GenresIcon} slot={nextSlot()} label={$L('Genres')} current={activeView === 'genres'} onClick={onGenres} />
 					)}
 
 					{showFavorites && (
-						<SidebarItem Icon={FavoritesIcon} slot={nextSlot()} label={$L('Favorites')} onClick={onFavorites} />
+						<SidebarItem Icon={FavoritesIcon} slot={nextSlot()} label={$L('Favorites')} current={activeView === 'favorites'} onClick={onFavorites} />
 					)}
 
 					{showLiveTv && (
@@ -196,11 +201,11 @@ const Sidebar = ({
 					)}
 
 					{showSeerr && (
-						<SidebarItem Icon={SeerrIcon} slot={nextSlot()} label={displayName} onClick={onDiscover} />
+						<SidebarItem Icon={SeerrIcon} slot={nextSlot()} label={displayName} current={activeView === 'discover'} onClick={onDiscover} />
 					)}
 
 					{showCalendar && (
-						<SidebarItem Icon={CalendarIcon} slot={nextSlot()} label={$L('Calendar')} onClick={onCalendar} />
+						<SidebarItem Icon={CalendarIcon} slot={nextSlot()} label={$L('Calendar')} current={activeView === 'calendar'} onClick={onCalendar} />
 					)}
 
 					{showSyncPlay && (
@@ -233,7 +238,7 @@ const Sidebar = ({
 						<SidebarItem Icon={FriendsIcon} slot={nextSlot()} label={$L('Friends')} onClick={onFriends} spotlightId="navbar-friends" badge={friendsBadge} />
 					)}
 
-					<SidebarItem Icon={SettingsIcon} slot={nextSlot()} label={$L('Settings')} onClick={onSettings} spotlightId="navbar-settings" />
+					<SidebarItem Icon={SettingsIcon} slot={nextSlot()} label={$L('Settings')} current={activeView === 'settings'} onClick={onSettings} spotlightId="navbar-settings" />
 
 					{music && <SidebarMusicCard item={music.item} paused={music.paused} expanded={expanded} onOpen={onOpenMusic} />}
 				</div>
