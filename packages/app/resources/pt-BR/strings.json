@@ -2639,5 +2639,18 @@
     "Arrived": "Chegou",
     "from your list, since your last visit": "da sua lista, desde a sua última visita",
     "Featured": "Em destaque",
-    "More info": "Mais informações"
+    "More info": "Mais informações",
+    "Requested titles": "Pedidos",
+    "Request in progress": "Pedido em andamento",
+    "Order": "Ordem",
+    "Newest in your list": "Mais recentes na lista",
+    "Nothing here with this filter yet.": "Nada aqui com este filtro por enquanto.",
+    "From your Letterboxd watchlist": "Da sua watchlist do Letterboxd",
+    "Added in Moonfin": "Adicionado pelo Moonfin",
+    "today": "hoje",
+    "yesterday": "ontem",
+    "{n} days ago": "há {n} dias",
+    "Not requested yet": "Ainda não pedido",
+    "Panel": "Painel",
+    "My List Layout": "Layout da Minha lista"
 }

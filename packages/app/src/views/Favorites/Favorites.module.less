@@ -476,3 +476,137 @@ font-size: 16px;
 color: var(--theme-text-muted, rgba(255, 255, 255, 0.55));
 margin-top: 4px;
 }
+
+// Local build: My List panel layout. One eight-column module from 160 px to 48 px off the right edge:
+// posters 180 wide with 38 px gutters, the panel over three columns (MyListPanel.module.less) and the
+// grid over the other five. The title row lines up with the clock capsule (top 30, 68 tall).
+@ml-left: 160px;
+@ml-grid-left: 814px; // 160 + 3 x 180 + 3 x 38
+@ml-top: 198px;
+
+.mlPage {
+	background: #0e1014;
+}
+
+.mlHeader {
+	position: absolute;
+	left: @ml-left;
+	top: 30px;
+	height: 68px;
+	display: -webkit-flex;
+	display: flex;
+	-webkit-align-items: center;
+	align-items: center;
+}
+
+.mlTitle {
+	font-size: 44px;
+	font-weight: 800;
+	letter-spacing: -0.5px;
+	color: #f4f5f7;
+}
+
+.mlCount {
+	margin-left: 18px;
+	font-size: 22px;
+	color: rgba(255, 255, 255, 0.55);
+}
+
+.mlToolbar {
+	position: absolute;
+	left: @ml-left;
+	right: 48px;
+	top: 112px;
+	height: 50px;
+	display: -webkit-flex;
+	display: flex;
+	-webkit-align-items: center;
+	align-items: center;
+}
+
+.mlChip {
+	height: 46px;
+	padding: 0 24px;
+	margin-right: 12px;
+	border-radius: 23px;
+	border: 2px solid rgba(255, 255, 255, 0.14);
+	background: #1c2028;
+	color: #c9cdd5;
+	font-family: inherit;
+	font-size: 21px;
+	font-weight: 600;
+	outline: none;
+	transition: transform 0.15s ease;
+
+	&:focus {
+		background: #fff;
+		color: #111;
+		border-color: #fff;
+		box-shadow: 0 0 0 4px #4f8cff;
+		-webkit-transform: scale(1.05);
+		transform: scale(1.05);
+	}
+}
+
+.mlHome {
+	width: 46px;
+	padding: 0;
+	display: -webkit-flex;
+	display: flex;
+	-webkit-align-items: center;
+	align-items: center;
+	-webkit-justify-content: center;
+	justify-content: center;
+}
+
+.mlHomeIcon {
+	width: 24px;
+	height: 24px;
+	fill: currentColor;
+}
+
+.mlChipOn {
+	background: rgba(255, 255, 255, 0.16);
+	border-color: rgba(255, 255, 255, 0.5);
+	color: #fff;
+}
+
+.mlOrder {
+	margin-left: auto;
+	font-size: 20px;
+	color: rgba(255, 255, 255, 0.55);
+
+	b {
+		color: #f4f5f7;
+		font-weight: 600;
+	}
+}
+
+.mlOrderSep {
+	margin: 0 10px;
+}
+
+.mlGridBox {
+	position: absolute;
+	left: (@ml-grid-left - 14px);
+	right: (48px - 14px);
+	top: (@ml-top - 14px);
+	bottom: 0;
+	overflow: hidden;
+}
+
+// 14 px of room on each side so a focused card's lift and ring aren't clipped.
+.grid.mlGrid {
+	padding: 14px;
+}
+
+.mlCaption {
+	margin-top: 10px;
+	height: 26px;
+	font-size: 19px;
+	font-weight: 600;
+	color: #d6d9df;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}

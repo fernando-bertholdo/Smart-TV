@@ -9,6 +9,7 @@ import mapBounded from '../../utils/mapBounded';
 import {withoutBlockedOrUnrated} from '../../utils/parentalFilter';
 import {normalizeMediaItem} from '../../utils/seerrHomeRows';
 import {hydrateWatchlistItems} from '../../utils/seerrHydration';
+import {fetchMyListOrder} from '../../services/myListOrder';
 
 import {
 	ALL_FAVORITE_TABS, FAVORITE_TABS, FAVORITE_TAB_FIELDS, FAVORITE_TAB_PAGE_SIZE, FAVORITE_TAB_TYPES, WATCHLIST_TAB, bucketByTab,
@@ -53,9 +54,18 @@ const unreadRequests = (body) => Math.max(0, (body?.totalResults || 0) - (body?.
 
 // Silo's watchlist lists each title's age rating, so its cards go through the parental filter right away,
 // and one with no rating stays out while any rating is blocked.
-const requestCardsOf = (items) => withoutBlockedOrUnrated(items.map((item) => (
-	item.contentRating ? {...normalizeMediaItem(item), OfficialRating: item.contentRating} : normalizeMediaItem(item)
-)), getActiveParentalFilter());
+// The watchlist row's own date rides along as _listedAt, for whatever wants to say when a title joined the list.
+const requestCardsOf = (items) => withoutBlockedOrUnrated(items.map((item) => {
+	const card = item.contentRating ? {...normalizeMediaItem(item), OfficialRating: item.contentRating} : normalizeMediaItem(item);
+	const out = item.createdAt ? {...card, _listedAt: item.createdAt} : card;
+	return item.source ? {...out, _listSource: item.source} : out;
+}), getActiveParentalFilter());
+
+const ORDER_PAGE = 20;
+
+// Seerr hands back its own watchlist in the order the titles were added, oldest first, 20 to a page.
+// Newest first reads the pages from the last one back and turns each one around.
+const newestFirstResults = (body) => [...(body?.results || [])].reverse();
 
 // Each detail read waits out its own request, so no more than this many hold the server's connections at
 // once and the rest stay free for the screen.
@@ -65,7 +75,7 @@ const DETAIL_READS = 3;
  * `serverType` and `requestsReady` (signed in to Seerr, or to Silo's own requests) decide what the
  * watchlist tab can show.
  */
-const useFavoriteTabs = ({api, sortBy, sortOrder, unifiedMode, enabled = true, serverType = null, requestsReady = false}) => {
+const useFavoriteTabs = ({api, sortBy, sortOrder, unifiedMode, enabled = true, serverType = null, requestsReady = false, watchlistNewestFirst = false}) => {
 	const [itemsByKey, setItemsByKey] = useState(emptyBuckets);
 	const [countsByKey, setCountsByKey] = useState(emptyCounts);
 	const [isLoading, setIsLoading] = useState(true);
@@ -191,13 +201,42 @@ const useFavoriteTabs = ({api, sortBy, sortOrder, unifiedMode, enabled = true, s
 					return null;
 				}) : null
 			]);
-			const requestCards = requestCardsOf(await hydrateWatchlistItems(first?.results || []));
+			// The companion's order, when it has one, decides what comes first, read 20 at a time.
+			const order = watchlistNewestFirst && requestsReady ? await fetchMyListOrder() : null;
+			if (order && (order.length > 0 || !(first?.totalResults > 0))) {
+				const ordered = requestCardsOf(await hydrateWatchlistItems(order.slice(0, ORDER_PAGE)));
+				if (cancelled) return;
+				const orderState = {page: 1, totalPages: 1, loading: false, order, offset: ORDER_PAGE};
+				watchlistRef.current = orderState;
+				const orderedCards = watchlistCards(withoutBlockedItems(library), ordered);
+				setItemsByKey((prev) => ({...prev, [WATCHLIST_TAB.key]: orderedCards}));
+				setCountsByKey((prev) => ({...prev, [WATCHLIST_TAB.key]: orderedCards.length + Math.max(0, order.length - ORDER_PAGE)}));
+				fillRequestCards(orderedCards.filter((card) => card._seerr), orderState);
+				return;
+			}
+			let opening = first;
+			if (watchlistNewestFirst && (first?.totalPages || 0) > 1) {
+				opening = await getWatchlist(first.totalPages).catch((err) => {
+					console.error('Failed to load the end of the requests watchlist:', err);
+					return null;
+				});
+				if (!opening) opening = {...first, page: 1, totalPages: 1};
+			}
+			const results = watchlistNewestFirst ? newestFirstResults(opening) : (opening?.results || []);
+			const requestCards = requestCardsOf(await hydrateWatchlistItems(results));
 			if (cancelled) return;
-			const state = {page: first?.page || 0, totalPages: first?.totalPages || 0, loading: false};
+			const state = {
+				page: opening?.page || 0,
+				totalPages: first?.totalPages || 0,
+				loading: false,
+				newestFirst: watchlistNewestFirst,
+				firstBody: first
+			};
 			watchlistRef.current = state;
 			const cards = watchlistCards(withoutBlockedItems(library), requestCards);
+			const unread = Math.max(0, (first?.totalResults || 0) - results.length);
 			setItemsByKey((prev) => ({...prev, [WATCHLIST_TAB.key]: cards}));
-			setCountsByKey((prev) => ({...prev, [WATCHLIST_TAB.key]: cards.length + unreadRequests(first)}));
+			setCountsByKey((prev) => ({...prev, [WATCHLIST_TAB.key]: cards.length + unread}));
 			fillRequestCards(cards.filter((card) => card._seerr), state);
 		};
 		run().catch((err) => console.error('Failed to load the watchlist:', err))
@@ -207,17 +246,38 @@ const useFavoriteTabs = ({api, sortBy, sortOrder, unifiedMode, enabled = true, s
 			// Drops the detail reads this load still has waiting.
 			watchlistRef.current = {page: 0, totalPages: 0, loading: false};
 		};
-	}, [api, serverType, requestsReady, unifiedMode, enabled, fillRequestCards]);
+	}, [api, serverType, requestsReady, unifiedMode, enabled, fillRequestCards, watchlistNewestFirst]);
 
 	const loadMoreWatchlist = useCallback(async () => {
 		const state = watchlistRef.current;
-		if (!requestsReady || state.loading || state.page === 0 || state.page >= state.totalPages) return;
+		if (state.order) {
+			if (state.loading || state.offset >= state.order.length) return;
+			state.loading = true;
+			try {
+				const chunk = state.order.slice(state.offset, state.offset + ORDER_PAGE);
+				const cards = requestCardsOf(await hydrateWatchlistItems(chunk));
+				if (watchlistRef.current !== state) return;
+				state.offset += ORDER_PAGE;
+				if (cards.length === 0) return;
+				setItemsByKey((prev) => ({...prev, [WATCHLIST_TAB.key]: watchlistCards(prev[WATCHLIST_TAB.key], cards)}));
+				fillRequestCards(cards, state);
+			} catch (err) {
+				console.error('Failed to load more of the watchlist:', err);
+			} finally {
+				state.loading = false;
+			}
+			return;
+		}
+		if (state.newestFirst) {
+			if (!requestsReady || state.loading || state.page <= 1) return;
+		} else if (!requestsReady || state.loading || state.page === 0 || state.page >= state.totalPages) return;
 		state.loading = true;
 		try {
-			const body = await getWatchlist(state.page + 1);
-			const cards = requestCardsOf(await hydrateWatchlistItems(body?.results || []));
+			const next = state.newestFirst ? state.page - 1 : state.page + 1;
+			const body = state.newestFirst && next === 1 && state.firstBody ? state.firstBody : await getWatchlist(next);
+			const cards = requestCardsOf(await hydrateWatchlistItems(state.newestFirst ? newestFirstResults(body) : (body?.results || [])));
 			if (watchlistRef.current !== state) return;
-			state.page = body?.page || state.page + 1;
+			state.page = state.newestFirst ? next : (body?.page || next);
 			if (cards.length === 0) {
 				state.totalPages = state.page;
 				return;
