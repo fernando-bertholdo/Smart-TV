@@ -25,6 +25,9 @@ import DetailSection from './DetailSection';
 import * as gamesApi from '../../services/gamesApi';
 import FeaturedBanner from './FeaturedBanner';
 import MakdBanner from './MakdBanner';
+import HeroF from './HeroF';
+import useArrivalSlides from './useArrivalSlides';
+import {heroSlides} from './heroSlides';
 import GalleryBanner from './GalleryBanner';
 import AyaBanner from './AyaBanner';
 import BannerBar from './BannerBar';
@@ -373,6 +376,15 @@ const Browse = ({
 	const [arrivalsSeen, setArrivalsSeen] = useState(0);
 	const markedRows = useMemo(() => withArrivals(dataRows, since), [dataRows, since, arrivalsSeen]); // eslint-disable-line react-hooks/exhaustive-deps
 	const filteredRows = useMemo(() => (partyRow ? [partyRow, ...markedRows] : markedRows), [partyRow, markedRows]);
+	// Home F swaps the old bars for its own hero, led by what arrived from Minha lista.
+	const heroFOn = peekEnabled && settings.featuredBarStyle === 'moonfin';
+	const arrivalSlides = useArrivalSlides({enabled: heroFOn && arrivalsOn, rows: markedRows, api, getItemServerUrl});
+	const heroFSlides = useMemo(() => (heroFOn ? heroSlides(featuredItems, arrivalSlides) : []), [heroFOn, featuredItems, arrivalSlides]);
+	const handleHeroSlideOpened = useCallback((slide) => {
+		if (!slide?._arrivalId) return;
+		markArrivalOpened(slide._arrivalId);
+		setArrivalsSeen((count) => count + 1);
+	}, []);
 	const handleJoinParty = useCallback(async (room) => {
 		if (room.kind === 'syncplay') {
 			if (await joinSyncPlayGroup(room.roomId)) openSyncPlayDialog();
@@ -964,11 +976,24 @@ const Browse = ({
 				<BackdropLayer
 					targetUrl={targetBackdropUrl}
 					blurAmount={settings.backdropBlurHome}
-					placement={homeBackdropStyle(settings)}
+					placement={heroFOn ? 'top' : homeBackdropStyle(settings)}
 				/>
 
 				{featuredItems.length > 0 && showFeaturedBar !== false && (
-					settings.featuredBarStyle === 'aya' ? (
+					heroFOn ? (
+						<HeroF
+							isVisible={browseMode === 'featured'}
+							browseVisible={isVisible}
+							slides={heroFSlides}
+							settings={settings}
+							getItemServerUrl={getItemServerUrl}
+							onSelectItem={handleSelectExternalItem}
+							onPlayItem={handlePlayFeaturedItem}
+							onNavigateDown={handleNavigateDownFromFeatured}
+							onFeaturedFocus={handleFeaturedFocusCallback}
+							onSlideOpened={handleHeroSlideOpened}
+						/>
+					) : settings.featuredBarStyle === 'aya' ? (
 						<AyaBanner
 							isVisible={browseMode === 'featured'}
 							browseVisible={isVisible}
