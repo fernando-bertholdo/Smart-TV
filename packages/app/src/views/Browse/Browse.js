@@ -38,6 +38,10 @@ import useBrowseData from './useBrowseData';
 import useSeerrRows from './useSeerrRows';
 import useExternalRows from './useExternalRows';
 import useMediaPreview from './useMediaPreview';
+import useHomePeek from './useHomePeek';
+import {PeekCard, PeekDrawer} from './HomePeek';
+import {mediaPreviewMode} from '../../utils/mediaPreviewMode';
+import {arrivalsSince, markArrivalOpened, withArrivals} from '../../utils/homeArrivals';
 import {buildBrowseRows, sameRowList} from './buildBrowseRows';
 import {markHomeReady} from '../../utils/homeReady';
 import {homeBackdropStyle} from '../../utils/homeBackdropStyle';
@@ -352,7 +356,12 @@ const Browse = ({
 		withSyncPlay: serverType === 'jellyfin',
 		alerts: settings.watchPartyAlerts === true
 	});
-	const filteredRows = useMemo(() => (partyRow ? [partyRow, ...dataRows] : dataRows), [partyRow, dataRows]);
+	// "New" on the Minha lista row, for what arrived since this profile's last visit on this device.
+	const arrivalsOn = settings.homeArrivalBadges === true && !kidsMode;
+	const since = useMemo(() => (arrivalsOn && user?.Id ? arrivalsSince(`${serverUrl}|${user.Id}`) : null), [arrivalsOn, serverUrl, user?.Id]);
+	const [arrivalsSeen, setArrivalsSeen] = useState(0);
+	const markedRows = useMemo(() => withArrivals(dataRows, since), [dataRows, since, arrivalsSeen]); // eslint-disable-line react-hooks/exhaustive-deps
+	const filteredRows = useMemo(() => (partyRow ? [partyRow, ...markedRows] : markedRows), [partyRow, markedRows]);
 	const handleJoinParty = useCallback(async (room) => {
 		if (room.kind === 'syncplay') {
 			if (await joinSyncPlayGroup(room.roomId)) openSyncPlayDialog();
@@ -708,6 +717,25 @@ const Browse = ({
 		}
 	}, [onSelectItem, onSelectLibrary, onSelectGame, onOpenRecordings, onPlayRecording, onBlurItemThemeMusic, onLeaveThemeMusic, rememberFocus, mediaPreview]);
 
+	// Peek cards: a card resting in focus grows with stills, OK opens the drawer under its row.
+	// They share the card with the media preview, so they stay off while that one is on.
+	const peekEnabled = settings.homePeekCards === true && !useModernRows && mediaPreviewMode(settings) === 'off';
+	const rowTitleAt = useCallback((index) => filteredRowsRef.current[index]?.title || '', []);
+	const playPeekItem = useCallback((item) => handleSelectItem(item, true), [handleSelectItem]);
+	const homePeek = useHomePeek({
+		enabled: peekEnabled,
+		isVisible,
+		browseMode,
+		mainContentRef,
+		contentRowsRef,
+		rowTitleAt,
+		onPlay: playPeekItem,
+		onOpen: handleSelectItem
+	});
+	liveRef.current.peekFocus = homePeek.onFocusItem;
+	const peekBackRef = useRef(null);
+	peekBackRef.current = homePeek.handleBack;
+
 	// The last card of an Upcoming row opens the calendar, a library's Latest row its library and a
 	// picked collection's row the collection.
 	const handleSeeAll = useCallback((rowId) => {
@@ -786,13 +814,19 @@ const Browse = ({
 	// handler that cant navigate. These always call the current one.
 	const latestSelectRef = useRef(null);
 	useLayoutEffect(() => {
-		latestSelectRef.current = {item: handleSelectItem, genre: handleSelectGenreItem, seerr: handleSelectSeerrItem, external: handleSelectExternalItem, studio: handleSelectStudioItem, seeAll: handleSeeAll};
-	}, [handleSelectItem, handleSelectGenreItem, handleSelectSeerrItem, handleSelectExternalItem, handleSelectStudioItem, handleSeeAll]);
+		latestSelectRef.current = {item: handleSelectItem, peek: homePeek.trySelect, genre: handleSelectGenreItem, seerr: handleSelectSeerrItem, external: handleSelectExternalItem, studio: handleSelectStudioItem, seeAll: handleSeeAll};
+	}, [handleSelectItem, homePeek.trySelect, handleSelectGenreItem, handleSelectSeerrItem, handleSelectExternalItem, handleSelectStudioItem, handleSeeAll]);
 	const rowSelect = useMemo(() => ({
-		item: (picked, autoPlay) => latestSelectRef.current.item(picked, autoPlay),
+		item: (picked, autoPlay) => latestSelectRef.current.peek(picked, autoPlay) || latestSelectRef.current.item(picked, autoPlay),
 		cwPlay: (picked) => latestSelectRef.current.item(picked, true),
 		genre: (picked) => latestSelectRef.current.genre(picked),
-		seerr: (picked) => latestSelectRef.current.seerr(picked),
+		seerr: (picked) => {
+			if (picked?._arrived) {
+				markArrivalOpened(picked.Id);
+				setArrivalsSeen((count) => count + 1);
+			}
+			latestSelectRef.current.seerr(picked);
+		},
 		external: (picked) => latestSelectRef.current.external(picked),
 		studio: (picked) => latestSelectRef.current.studio(picked),
 		seeAll: (rowId) => latestSelectRef.current.seeAll(rowId)
@@ -815,6 +849,7 @@ const Browse = ({
 	useEffect(() => {
 		if (!backHandlerRef || !isVisible) return undefined;
 		const handler = () => {
+			if (peekBackRef.current && peekBackRef.current()) return true;
 			const top = focusableRowFrom(0, 1);
 			if (browseMode === 'featured' || focusedRowIndex(document.activeElement) === top) return false;
 			scrollToRow(top, true);
@@ -869,6 +904,7 @@ const Browse = ({
 			clearTimeout(backdropTimerRef.current);
 			backdropTimerRef.current = setTimeout(() => setFocusedItemForBackdrop(item), BACKDROP_SETTLE_MS);
 		}
+		live.peekFocus?.(item);
 		if (item?.Id && (item.Type === 'Movie' || item.Type === 'Series')) {
 			live.onFocusItemThemeMusic?.(item.Id);
 		} else {
@@ -1193,6 +1229,30 @@ const Browse = ({
 					</div>
 				</div>
 				</MediaPreviewContext.Provider>
+
+				{peekEnabled && (
+					<PeekCard
+						api={api}
+						item={homePeek.peek?.item}
+						rect={homePeek.peek?.rect}
+						serverUrl={homePeek.peek ? getItemServerUrl(homePeek.peek.item) : serverUrl}
+						stillsEnabled={!isLegacy}
+						onStill={homePeek.onStill}
+					/>
+				)}
+				{peekEnabled && homePeek.drawer && (
+					<PeekDrawer
+						item={homePeek.drawer.item}
+						top={homePeek.drawer.top}
+						height={homePeek.drawer.height}
+						rowTitle={homePeek.drawer.rowTitle}
+						stillUrl={homePeek.drawer.stillUrl}
+						serverUrl={getItemServerUrl(homePeek.drawer.item)}
+						onPlay={homePeek.playFromDrawer}
+						onOpen={homePeek.openFromDrawer}
+						onClose={homePeek.closeDrawer}
+					/>
+				)}
 			</div>
 		</div>
 	);

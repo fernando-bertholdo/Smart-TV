@@ -1,4 +1,5 @@
 import {memo, useCallback, useMemo, useRef, useEffect, useState} from 'react';
+import $L from '@enact/i18n/$L';
 import Spottable from '@enact/spotlight/Spottable';
 import {getImageUrl, toAbsoluteImageUrl} from '../../utils/helpers';
 import {useSettings} from '../../context/SettingsContext';
@@ -294,6 +295,8 @@ const MediaCard = ({item, serverUrl, cardType = 'portrait', rowImageType = 'post
 						<div className={css.placeholderTitle}>{item.Name}</div>
 					</div>
 				)}
+
+				{item._arrived && <span className={css.arrivedBadge}>{$L('New')}</span>}
 
 				{previewPhase !== 'idle' && (
 					<>

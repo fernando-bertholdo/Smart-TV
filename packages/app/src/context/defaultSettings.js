@@ -341,6 +341,8 @@ export const defaultSettings = {
 	hideHomeWatchProgress: false,
 	hideHomeUnwatchedCount: false,
 	homeRowOverlay: true,
+	homePeekCards: false,
+	homeArrivalBadges: false,
 	excludedGenres: [],
 	autoAdvance: true,
 	autoAdvanceInterval: 8,

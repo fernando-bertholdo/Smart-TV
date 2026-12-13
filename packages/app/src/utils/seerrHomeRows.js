@@ -109,7 +109,7 @@ export const normalizeMediaItem = (item) => {
 		Popularity: item.popularity,
 		_externalPosterUrl: poster ? seerrApi.getImageUrl(poster, 'w342') : null,
 		_externalBackdropUrl: backdrop ? seerrApi.getImageUrl(backdrop, 'w1280') : null,
-		mediaInfo: {status: item.mediaInfo?.status},
+		mediaInfo: {status: item.mediaInfo?.status, mediaAddedAt: item.mediaInfo?.mediaAddedAt},
 		_seerrLibraryId: libraryIdOf(item.mediaInfo),
 		_seerr: true,
 		_seerrType: 'item',

@@ -2621,5 +2621,14 @@
     "Your list is empty. Open a movie or show and choose Add to Watchlist to save it here.": "Sua lista está vazia. Abra um filme ou série e escolha Adicionar à Minha lista para salvar aqui.",
     "Sign in to Seerr in Settings to use My List.": "Entre no Seerr em Configurações para usar a Minha lista.",
     "Top results": "Melhores resultados",
-    "To request": "Para pedir"
+    "To request": "Para pedir",
+    "Peek Cards": "Prévia nos cards",
+    "A card that rests in focus grows with stills of the title, and OK opens its details under the row.": "Ao parar num card, ele cresce com fotos de cena do título, e o OK abre os detalhes embaixo da fileira.",
+    "more info": "mais informações",
+    "Full Page": "Página completa",
+    "back to the row": "voltar para a fileira",
+    "next row": "próxima fileira",
+    "New": "Novo",
+    "New on Your Watchlist": "Novidades na Minha lista",
+    "Mark watchlist titles that became available since your last visit on this device.": "Marca os títulos da sua lista que ficaram disponíveis desde a sua última visita neste aparelho."
 }

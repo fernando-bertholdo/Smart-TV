@@ -1,0 +1,83 @@
+import $L from '@enact/i18n/$L';
+import {formatDuration} from '../../utils/helpers';
+import {getPerfTier} from '../../utils/perfTier';
+
+// What the home peek card and drawer show and where they go, kept apart from the components so
+// it can be checked without a screen.
+
+export const PEEK_DWELL_MS = 800;
+export const PEEK_DWELL_LOW_MS = 1100;
+export const STILL_FIRST_MS = 1400;
+export const STILL_EVERY_MS = 2600;
+
+const PEEK_TYPES = ['Movie', 'Series', 'Episode'];
+
+// Titles the peek knows how to show: the server's own movies, shows and episodes. Seerr and
+// outside list titles keep opening their own pages.
+export const canPeek = (item) => !!item && !!item.Id && !item._seerr && !item._external &&
+	!item.isLibraryTile && !item.isRecordingsShortcut && PEEK_TYPES.indexOf(item.Type) >= 0;
+
+export const peekDwellMs = () => (getPerfTier() === 'low' ? PEEK_DWELL_LOW_MS : PEEK_DWELL_MS);
+
+export const peekTitle = (item) => (item.Type === 'Episode' && item.SeriesName ? item.SeriesName : item.Name);
+
+export const episodeLine = (item) => {
+	if (item.Type !== 'Episode') return '';
+	const code = item.ParentIndexNumber != null && item.IndexNumber != null
+		? `T${item.ParentIndexNumber}:E${item.IndexNumber} `
+		: '';
+	return `${code}${item.Name || ''}`.trim();
+};
+
+export const peekFacts = (item) => {
+	const parts = [];
+	if (item.ProductionYear) parts.push(String(item.ProductionYear));
+	if (item.Type !== 'Series' && item.RunTimeTicks) {
+		const duration = formatDuration(item.RunTimeTicks);
+		if (duration && duration !== '0m') parts.push(duration);
+	}
+	if (Array.isArray(item.Genres) && item.Genres.length) parts.push(item.Genres.slice(0, 2).join(' · '));
+	return parts;
+};
+
+export const peekRating = (item) => (typeof item.CommunityRating === 'number' && item.CommunityRating > 0
+	? `★ ${Math.round(item.CommunityRating * 10) / 10}`
+	: '');
+
+export const remainingLine = (item) => {
+	const data = item.UserData || {};
+	if (!data.PlaybackPositionTicks || !item.RunTimeTicks) return '';
+	const left = formatDuration(item.RunTimeTicks - data.PlaybackPositionTicks);
+	return left ? $L('{time} left').replace('{time}', left) : '';
+};
+
+// Design sizes, in 1920 wide pixels, that rootScale turns into screen pixels.
+const CARD_W = 560;
+const CARD_BODY_H = 170;
+const EDGE = 40;
+const DRAWER_H = 470;
+const DRAWER_MIN_H = 300;
+const DRAWER_OVERLAP = 24;
+
+// Where the peek card sits: centred on the focused card, kept inside the home area.
+// minLeft is the closest it may come to the left edge of the area.
+export const peekCardRect = (cardRect, areaRect, scale = 1, minLeft = EDGE * scale / 2) => {
+	const width = CARD_W * scale;
+	const height = width * 9 / 16 + CARD_BODY_H * scale;
+	const edge = EDGE * scale;
+	let left = cardRect.left - areaRect.left + (cardRect.width - width) / 2;
+	let top = cardRect.top - areaRect.top + (cardRect.height - height) / 2;
+	left = Math.max(minLeft, Math.min(areaRect.width - width - edge, left));
+	top = Math.max(edge / 4, Math.min(areaRect.height - height - edge / 2, top));
+	return {left: Math.round(left), top: Math.round(top), width: Math.round(width)};
+};
+
+// Where the drawer sits: from just under the row to the bottom of the home area, or nowhere when
+// the row sits too low to leave room for it.
+export const drawerPlacement = (rowRect, areaRect, scale = 1) => {
+	const top = rowRect.bottom - areaRect.top - DRAWER_OVERLAP * scale;
+	const height = Math.min(DRAWER_H * scale, areaRect.height - top);
+	if (height < DRAWER_MIN_H * scale) return null;
+	return {top: Math.round(top), height: Math.round(height)};
+};
+

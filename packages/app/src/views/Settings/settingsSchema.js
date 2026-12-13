@@ -552,6 +552,8 @@ export const SETTINGS_SCHEMA = [
 					{kind: KIND.TOGGLE, key: 'previewAudioEnabled', label: () => $L('Preview Audio'), desc: () => $L('Play the preview with sound.'), icon: 'volume_up', when: whenMediaPreview},
 					{kind: KIND.SLIDER, key: 'previewVolume', label: () => $L('Preview Volume'), desc: () => $L('How loud media previews on cards play'), min: 0, max: 100, step: 5, format: percent, icon: 'volume_down', when: whenMediaPreview},
 					{kind: KIND.TOGGLE, key: 'homeRowOverlay', label: () => $L('Home Row Info Overlay'), desc: () => $L('Show title and metadata when browsing home rows'), icon: 'info_outline', when: (ctx) => ctx.settings.homeRowsStyle === 'v1'},
+					{kind: KIND.TOGGLE, key: 'homePeekCards', label: () => $L('Peek Cards'), desc: () => $L('A card that rests in focus grows with stills of the title, and OK opens its details under the row.'), icon: 'open_in_full', when: (ctx) => ctx.settings.homeRowsStyle === 'v1'},
+					{kind: KIND.TOGGLE, key: 'homeArrivalBadges', label: () => $L('New on Your Watchlist'), desc: () => $L('Mark watchlist titles that became available since your last visit on this device.'), icon: 'fiber_new'},
 					{
 						kind: KIND.OPTION,
 						key: 'homeBackdropStyle',
