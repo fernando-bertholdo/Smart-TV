@@ -142,3 +142,58 @@ export const mergedTypeTab = (group, seerrResults, mediaType, ownedIds) => [
 // Four words or more read as a description ("filme de mafia do coppola"), where smart search leads.
 // A shorter query is usually a title, where the title matches lead.
 export const queryLooksDescriptive = (text) => (text || '').trim().split(/\s+/).filter(Boolean).length >= 4;
+
+// Remakes and same-name titles ("Psicose" 1960 and 1998, three "Nosferatu") take one card in the top
+// row and the All rows, the best ranked version, which carries the others so the card can say how
+// many there are. The To request tab still lists every version on its own.
+const versionKey = (item) => `${item.mediaType}:${words(item.title || item.name).join(' ')}`;
+
+export const groupVersions = (results) => {
+	const byKey = new Map();
+	const out = [];
+	(results || []).forEach((item) => {
+		const key = versionKey(item);
+		const first = byKey.get(key);
+		if (first) {
+			first._otherVersions.push(item);
+			return;
+		}
+		const lead = {...item, _otherVersions: []};
+		byKey.set(key, lead);
+		out.push(lead);
+	});
+	return out;
+};
+
+const libraryYear = (item) => item.ProductionYear || null;
+const yearOf = (entry) => (entry.kind === 'seerr' ? seerrYear(entry.item) : libraryYear(entry.item));
+const decadeOf = (year) => (year ? Math.floor(year / 10) * 10 : null);
+
+const ANIME_GENRES = new Set(['anime', 'animation', 'animacao']);
+const isAnimeEntry = (entry) => (entry.kind === 'seerr'
+	? looksAnime(entry.item)
+	: (entry.item.Genres || []).some((g) => ANIME_GENRES.has(words(g).join(''))));
+
+// The filters worth offering for what came back: a decade chip when the titles span more than one
+// decade, and an anime chip when some are anime and some are not. A filter that would keep
+// everything or nothing is no help, so it is left out.
+export const availableFilters = (entries) => {
+	const titled = (entries || []).filter((e) => e.kind === 'seerr' || e.item.Type === 'Movie' || e.item.Type === 'Series');
+	const decades = [...new Set(titled.map((e) => decadeOf(yearOf(e))).filter(Boolean))].sort((a, b) => a - b);
+	const anime = titled.filter(isAnimeEntry).length;
+	const filters = [];
+	if (decades.length > 1) decades.forEach((d) => filters.push({id: `decade:${d}`, decade: d}));
+	if (anime > 0 && anime < titled.length) filters.push({id: 'anime', anime: true});
+	return filters;
+};
+
+// Movies, series and requests outside the filter drop out; people, episodes and the rest stay, since
+// a decade or anime says nothing about them.
+export const passesFilter = (entry, filter) => {
+	if (!filter) return true;
+	// People, episodes and songs have no decade of their own, so a filter hides them.
+	if (entry.kind !== 'seerr' && entry.item.Type !== 'Movie' && entry.item.Type !== 'Series') return false;
+	if (filter.decade) return decadeOf(yearOf(entry)) === filter.decade;
+	if (filter.anime) return isAnimeEntry(entry);
+	return true;
+};

@@ -157,3 +157,26 @@ test('a year in the query is not searched as a word and picks that version', asy
 	const top = document.querySelector('[data-spotlight-id="search-row-top"]');
 	expect(top.querySelector('[data-kind]').getAttribute('data-id')).toBe('87516');
 });
+
+test('remakes share one card in the rows and a decade chip narrows the results', async () => {
+	mockApi.search.mockResolvedValue({Items: []});
+	const answer = pendingSeerr();
+	render(<Search />);
+	await typeQuery('oldboy');
+	await answer([
+		{id: 670, mediaType: 'movie', title: 'Oldboy', releaseDate: '2003-11-21', voteCount: 10523},
+		{id: 87516, mediaType: 'movie', title: 'Oldboy', releaseDate: '2013-11-27', voteCount: 2242}
+	]);
+	const seerrRow = document.querySelector('[data-spotlight-id="search-row-seerr"]');
+	expect(seerrRow.querySelectorAll('[data-kind]')).toHaveLength(1);
+	expect(seerrRow.textContent).toContain('+1 version');
+	const chips = [...document.querySelectorAll('[data-spotlight-id="search-filters"] button')];
+	expect(chips.map((c) => c.textContent)).toEqual(['2000s', '2010s']);
+	fireEvent.click(chips[1]);
+	expect(tabLabels()).toContain('To request: 1');
+	const shown = document.querySelector('[data-spotlight-id="search-row-seerr"] [data-kind]');
+	expect(shown.getAttribute('data-id')).toBe('87516');
+	// Pressing the same chip again shows everything.
+	fireEvent.click(document.querySelectorAll('[data-spotlight-id="search-filters"] button')[1]);
+	expect(tabLabels()).toContain('To request: 2');
+});

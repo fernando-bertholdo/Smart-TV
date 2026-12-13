@@ -26,8 +26,11 @@ import {isGameLibrary, resolveGameLibraryId} from '../../utils/gameLibrary';
 import {groupSearchResults, aspectClassForType, isCircleType, filterByName, fetchAllGames, filterGames, searchLibrary} from '../../utils/searchGroups';
 import {foldForSearch} from '../../utils/accentFolding';
 import {
+	availableFilters,
+	groupVersions,
 	libraryTmdbIds,
 	mergedTypeTab,
+	passesFilter,
 	parseSearchIntent,
 	queryLooksDescriptive,
 	rankLibraryItems,
@@ -56,8 +59,11 @@ const ACTIVE_SEARCH_TAB_ID = 'search-active-tab';
 const ACTIVE_SEARCH_TAB_SELECTOR = `[data-spotlight-id="${ACTIVE_SEARCH_TAB_ID}"]`;
 const RowContainer = SpotlightContainerDecorator({enterTo: 'last-focused', restrict: 'self-first'}, 'div');
 const GridContainer = SpotlightContainerDecorator({enterTo: 'last-focused', leaveFor: {up: ACTIVE_SEARCH_TAB_SELECTOR}}, 'div');
+// The same grid when filter chips sit between it and the tabs.
+const FilteredGridContainer = SpotlightContainerDecorator({enterTo: 'last-focused', leaveFor: {up: 'search-filters'}}, 'div');
 // Without a default element, entering the container lands on Clear, since that
 // is first in the DOM. Point it at the chips so arriving here offers a search.
+const FilterContainer = SpotlightContainerDecorator({enterTo: 'last-focused', restrict: 'self-first'}, 'div');
 const RecentContainer = SpotlightContainerDecorator({
 	enterTo: 'last-focused',
 	defaultElement: '[data-recent-chip]'
@@ -116,6 +122,16 @@ const withinGrace = (promise, ms) => Promise.race([
 	new Promise((resolve) => setTimeout(() => resolve(null), ms))
 ]);
 
+// Decade chips read "1980s"; the anime chip is translated.
+const filterLabel = (f) => (f.anime ? $L('Anime') : $L('{decade}s').replace('{decade}', f.decade));
+
+// "1960 · +1 version" on a card that stands for a remake too.
+const versionsLine = (year, others) => {
+	if (!others) return year;
+	const more = others === 1 ? $L('+1 version') : $L('+{n} versions').replace('{n}', others);
+	return year ? `${year} · ${more}` : more;
+};
+
 const jellyfinSubtitle = (item) => {
 	switch (item.Type) {
 		case 'Episode':
@@ -156,6 +172,7 @@ const Search = ({onSelectItem, onSelectSeerrItem, onSelectPerson, onSelectGame, 
 	const [gameResults, setGameResults] = useState(restored?.gameResults ?? []);
 	const [smartResults, setSmartResults] = useState(restored?.smartResults ?? NO_SMART_RESULTS);
 	const [activeTab, setActiveTab] = useState(restored?.activeTab ?? 'all');
+	const [activeFilterId, setActiveFilterId] = useState(restored?.activeFilterId ?? null);
 	const [searchInputFocused, setSearchInputFocused] = useState(false);
 	const searchInputRef = useRef(null);
 	// The row in focus goes by id rather than position, so a row that arrives late
@@ -163,7 +180,7 @@ const Search = ({onSelectItem, onSelectSeerrItem, onSelectPerson, onSelectGame, 
 	const [activeRowId, setActiveRowId] = useState(restored?.activeRowId ?? null);
 	const [visibleCardCounts, setVisibleCardCounts] = useState(restored?.visibleCardCounts ?? {});
 	const shownRef = useRef(null);
-	shownRef.current = {query, groups, seerrResults, gameResults, smartResults, activeTab, activeRowId, visibleCardCounts};
+	shownRef.current = {query, groups, seerrResults, gameResults, smartResults, activeTab, activeFilterId, activeRowId, visibleCardCounts};
 	const notePick = useCallback((node) => {
 		noteSearchPick(shownRef.current, node?.getAttribute?.('data-spotlight-id'));
 	}, []);
@@ -293,6 +310,7 @@ const Search = ({onSelectItem, onSelectSeerrItem, onSelectPerson, onSelectGame, 
 			setVisibleCardCounts({});
 			setIsLoading(false);
 			rememberSearch(q);
+			setActiveFilterId(null);
 			// A new query always starts on All. Focus it once the tabs render, unless
 			// the user is still typing, in which case Spotlight is paused and the
 			// input keeps focus until they press down.
@@ -446,32 +464,50 @@ const Search = ({onSelectItem, onSelectSeerrItem, onSelectPerson, onSelectGame, 
 
 	const intent = useMemo(() => parseSearchIntent(query), [query]);
 	const ownedTmdbIds = useMemo(() => libraryTmdbIds(groups.flatMap((g) => g.items)), [groups]);
-	const topRow = useMemo(() => topResults(groups, seerrResults, intent), [groups, seerrResults, intent]);
+
+	// Chips that narrow the results by decade or to anime, offered from what came back.
+	const filters = useMemo(() => availableFilters([
+		...groups.flatMap((g) => g.items.map((item) => ({kind: 'jellyfin', item}))),
+		...seerrResults.map((item) => ({kind: 'seerr', item}))
+	]), [groups, seerrResults]);
+	const activeFilter = filters.find((f) => f.id === activeFilterId) || null;
+	const shownGroups = useMemo(() => (activeFilter
+		? groups.map((g) => ({...g, items: g.items.filter((item) => passesFilter({kind: 'jellyfin', item}, activeFilter))}))
+			.filter((g) => g.items.length > 0)
+		: groups), [groups, activeFilter]);
+	const shownSeerr = useMemo(() => (activeFilter
+		? seerrResults.filter((item) => passesFilter({kind: 'seerr', item}, activeFilter))
+		: seerrResults), [seerrResults, activeFilter]);
+	// The rows show one card per title, with its remakes folded in; the To request tab lists them all.
+	const seerrRow = useMemo(() => groupVersions(shownSeerr), [shownSeerr]);
+
+	const topRow = useMemo(() => topResults(shownGroups, seerrRow, intent), [shownGroups, seerrRow, intent]);
 	// Each Movies and Series tab, with the library items first and then what can be requested.
 	const mergedTabs = useMemo(() => MERGED_TABS.map((tab) => ({
 		...tab,
-		items: mergedTypeTab(groups.find((g) => g.key === tab.key), seerrResults, tab.mediaType, ownedTmdbIds)
-	})).filter((tab) => tab.items.length > 0), [groups, seerrResults, ownedTmdbIds]);
+		items: mergedTypeTab(shownGroups.find((g) => g.key === tab.key), shownSeerr, tab.mediaType, ownedTmdbIds)
+	})).filter((tab) => tab.items.length > 0), [shownGroups, shownSeerr, ownedTmdbIds]);
 	const requestLabel = $L('To request');
 
 	const totalCount = useMemo(() => (
-		groups.reduce((sum, g) => sum + g.items.length, 0) + seerrResults.length + gameResults.length +
+		shownGroups.reduce((sum, g) => sum + g.items.length, 0) + shownSeerr.length + gameResults.length +
 		smartResults.items.length + smartResults.seerr.length
-	), [groups, seerrResults, gameResults, smartResults]);
+	), [shownGroups, shownSeerr, gameResults, smartResults]);
 
 	// All, then by kind: Movies and Series hold the library and what can be requested together, the
 	// other kinds follow, and every request result also sits under To request.
 	const tabs = useMemo(() => {
 		const list = [{id: 'all', label: `${$L('All')}: ${totalCount}`}];
 		mergedTabs.forEach((tab) => list.push({id: tab.key, label: `${tab.title()}: ${tab.items.length}`}));
-		groups.filter((g) => !MERGED_TABS.some((tab) => tab.key === g.key))
+		shownGroups.filter((g) => !MERGED_TABS.some((tab) => tab.key === g.key))
 			.forEach((g) => list.push({id: g.key, label: `${g.title}: ${g.items.length}`}));
-		if (seerrResults.length > 0) list.push({id: 'seerr', label: `${requestLabel}: ${seerrResults.length}`});
+		if (shownSeerr.length > 0) list.push({id: 'seerr', label: `${requestLabel}: ${shownSeerr.length}`});
 		if (gameResults.length > 0) list.push({id: 'games', label: `${$L('Games')}: ${gameResults.length}`});
 		return list;
-	}, [groups, mergedTabs, seerrResults.length, gameResults.length, totalCount, requestLabel]);
+	}, [shownGroups, mergedTabs, shownSeerr.length, gameResults.length, totalCount, requestLabel]);
 
-	const hasResults = totalCount > 0;
+	// Results exist even when a filter hides them all, so the chips stay up to be undone.
+	const hasResults = totalCount > 0 || (activeFilter !== null && groups.length + seerrResults.length > 0);
 
 	// Keep the active tab valid as results change.
 	useEffect(() => {
@@ -493,12 +529,12 @@ const Search = ({onSelectItem, onSelectSeerrItem, onSelectPerson, onSelectGame, 
 		const rows = [];
 		if (topRow.length > 0) rows.push({id: 'top', title: $L('Top results'), items: topRow, kind: 'mixed'});
 		if (smartFirst) rows.push(...smartRows);
-		groups.forEach((g) => rows.push({id: g.key, title: g.title, items: g.items, kind: 'jellyfin'}));
-		if (seerrResults.length > 0) rows.push({id: 'seerr', title: requestLabel, items: seerrResults, kind: 'seerr'});
+		shownGroups.forEach((g) => rows.push({id: g.key, title: g.title, items: g.items, kind: 'jellyfin'}));
+		if (seerrRow.length > 0) rows.push({id: 'seerr', title: requestLabel, items: seerrRow, kind: 'seerr'});
 		if (!smartFirst) rows.push(...smartRows);
 		if (gameResults.length > 0) rows.push({id: 'games', title: $L('Games'), items: gameResults, kind: 'game'});
 		return rows;
-	}, [groups, seerrResults, gameResults, seerrLabel, requestLabel, smartResults, topRow, query]);
+	}, [shownGroups, seerrRow, gameResults, seerrLabel, requestLabel, smartResults, topRow, query]);
 
 	const activeRowIndex = useMemo(
 		() => Math.max(0, allRows.findIndex((row) => row.id === activeRowId)),
@@ -590,9 +626,28 @@ const Search = ({onSelectItem, onSelectSeerrItem, onSelectPerson, onSelectGame, 
 		} else if (e.keyCode === KEYS.DOWN) {
 			e.preventDefault();
 			e.stopPropagation();
+			if (filters.length > 0) Spotlight.focus('search-filters');
+			else focusContent();
+		}
+	}, [focusContent, filters.length]);
+
+	const handleFiltersKeyDown = useCallback((e) => {
+		if (e.keyCode === KEYS.UP) {
+			e.preventDefault();
+			e.stopPropagation();
+			Spotlight.focus(ACTIVE_SEARCH_TAB_SELECTOR);
+		} else if (e.keyCode === KEYS.DOWN) {
+			e.preventDefault();
+			e.stopPropagation();
 			focusContent();
 		}
 	}, [focusContent]);
+
+	// Pressing the chip that is on turns the filter off again.
+	const handleSelectFilter = useCallback((e) => {
+		const id = e.currentTarget.dataset.filterId;
+		setActiveFilterId((current) => (current === id ? null : id));
+	}, []);
 
 	const handleRowKeyDown = useCallback((e) => {
 		const rowIndex = parseInt(e.currentTarget.dataset.rowIndex, 10);
@@ -600,7 +655,7 @@ const Search = ({onSelectItem, onSelectSeerrItem, onSelectPerson, onSelectGame, 
 			e.preventDefault();
 			e.stopPropagation();
 			if (rowIndex === 0) {
-				Spotlight.focus(ACTIVE_SEARCH_TAB_SELECTOR);
+				Spotlight.focus(filters.length > 0 ? 'search-filters' : ACTIVE_SEARCH_TAB_SELECTOR);
 			} else {
 				setActiveRowId(allRows[rowIndex - 1].id);
 				Spotlight.focus(`search-row-${allRows[rowIndex - 1].id}`);
@@ -613,7 +668,7 @@ const Search = ({onSelectItem, onSelectSeerrItem, onSelectPerson, onSelectGame, 
 				Spotlight.focus(`search-row-${allRows[rowIndex + 1].id}`);
 			}
 		}
-	}, [allRows]);
+	}, [allRows, filters.length]);
 
 	const handleRowFocus = useCallback((rowId, itemCount) => (e) => {
 		if (pointerHover()) return;
@@ -752,7 +807,7 @@ const Search = ({onSelectItem, onSelectSeerrItem, onSelectPerson, onSelectGame, 
 						: <div className={css.cardPlaceholder}>{item.mediaType === 'movie' ? '🎬' : '📺'}</div>}
 				</div>
 				<div className={css.cardTitle}>{item.title || item.name}</div>
-				<div className={css.cardSubtitle}>{year}</div>
+				<div className={css.cardSubtitle}>{versionsLine(year, item._otherVersions?.length || 0)}</div>
 			</SpottableDiv>
 		);
 	}, [seerrApi, handleCardClick]);
@@ -778,14 +833,14 @@ const Search = ({onSelectItem, onSelectSeerrItem, onSelectPerson, onSelectGame, 
 
 	// The active grid tab (a type group, Seerr, or Games).
 	const gridConfig = useMemo(() => {
-		if (activeTab === 'seerr') return {items: seerrResults, kind: 'seerr'};
+		if (activeTab === 'seerr') return {items: shownSeerr, kind: 'seerr'};
 		if (activeTab === 'games') return {items: gameResults, kind: 'game'};
 		const merged = mergedTabs.find((tab) => tab.key === activeTab);
 		if (merged) return {items: merged.items, kind: 'mixed'};
-		const group = groups.find((g) => g.key === activeTab);
+		const group = shownGroups.find((g) => g.key === activeTab);
 		if (!group) return null;
 		return {items: group.items, kind: 'jellyfin'};
-	}, [activeTab, groups, mergedTabs, seerrResults, gameResults]);
+	}, [activeTab, shownGroups, mergedTabs, shownSeerr, gameResults]);
 
 	const renderContent = () => {
 		if (activeTab === 'all') {
@@ -830,12 +885,13 @@ const Search = ({onSelectItem, onSelectSeerrItem, onSelectPerson, onSelectGame, 
 			);
 		}
 		if (!gridConfig) return null;
+		const Grid = filters.length > 0 ? FilteredGridContainer : GridContainer;
 		return (
-			<GridContainer className={css.gridWrapper} spotlightId="search-grid" {...menuHold}>
+			<Grid className={css.gridWrapper} spotlightId="search-grid" {...menuHold}>
 				<div className={css.grid}>
 					{gridConfig.items.map((item, idx) => renderCard(gridConfig.kind, item, `grid-item-${idx}`))}
 				</div>
-			</GridContainer>
+			</Grid>
 		);
 	};
 
@@ -884,6 +940,21 @@ const Search = ({onSelectItem, onSelectSeerrItem, onSelectPerson, onSelectGame, 
 							spotlightId="search-tabs"
 						/>
 					</div>
+				)}
+				{hasResults && filters.length > 0 && (
+					<FilterContainer className={css.filterRow} spotlightId="search-filters" onKeyDown={handleFiltersKeyDown}>
+						{filters.map((f) => (
+							<SpottableButton
+								key={f.id}
+								data-filter-id={f.id}
+								className={`${css.recentChip} ${f.id === activeFilterId ? css.filterChipActive : ''}`}
+								aria-pressed={f.id === activeFilterId}
+								onClick={handleSelectFilter}
+							>
+								{filterLabel(f)}
+							</SpottableButton>
+						))}
+					</FilterContainer>
 				)}
 
 				{isLoading && !hasResults ? (

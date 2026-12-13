@@ -3131,5 +3131,9 @@
 	"Your list is empty. Open a movie or show and choose Add to Watchlist to save it here.": "Your list is empty. Open a movie or show and choose Add to Watchlist to save it here.",
 	"Sign in to Seerr in Settings to use My List.": "Sign in to Seerr in Settings to use My List.",
 	"Top results": "Top results",
-	"To request": "To request"
+	"To request": "To request",
+	"+1 version": "+1 version",
+	"+{n} versions": "+{n} versions",
+	"{decade}s": "{decade}s",
+	"Anime": "Anime"
 }

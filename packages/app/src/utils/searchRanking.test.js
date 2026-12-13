@@ -6,7 +6,10 @@ import {
 	topResults,
 	mergedTypeTab,
 	libraryTmdbIds,
-	queryLooksDescriptive
+	queryLooksDescriptive,
+	groupVersions,
+	availableFilters,
+	passesFilter
 } from './searchRanking';
 
 const movie = (id, title, year, voteCount, extra = {}) => ({id, mediaType: 'movie', title, releaseDate: `${year}-01-01`, voteCount, ...extra});
@@ -141,4 +144,44 @@ describe('topResults and mergedTypeTab', () => {
 test('queryLooksDescriptive', () => {
 	expect(queryLooksDescriptive('filme de mafia do coppola')).toBe(true);
 	expect(queryLooksDescriptive('senhor aneis sociedade')).toBe(false);
+});
+
+describe('groupVersions', () => {
+	test('folds remakes with the same title into the first card', () => {
+		const out = groupVersions([movie(2, 'Oldboy', 2013, 2242), movie(1, 'Oldboy', 2003, 10523), tv(3, 'Oldboy', 2020, 1)]);
+		expect(out.map((r) => r.id)).toEqual([2, 3]);
+		expect(out[0]._otherVersions.map((r) => r.id)).toEqual([1]);
+		expect(out[1]._otherVersions).toEqual([]);
+	});
+
+	test('keeps different titles apart', () => {
+		expect(groupVersions([movie(1, 'Alien', 1979, 1), movie(2, 'Aliens', 1986, 1)])).toHaveLength(2);
+	});
+});
+
+describe('availableFilters and passesFilter', () => {
+	const seerr = (item) => ({kind: 'seerr', item});
+	const lib = (item) => ({kind: 'jellyfin', item});
+
+	test('offers decades only when the results span more than one', () => {
+		expect(availableFilters([seerr(movie(1, 'A', 1985, 1)), seerr(movie(2, 'B', 1988, 1))])).toEqual([]);
+		const filters = availableFilters([seerr(movie(1, 'A', 1985, 1)), lib({Type: 'Movie', Name: 'B', ProductionYear: 2004})]);
+		expect(filters.map((f) => f.id)).toEqual(['decade:1980', 'decade:2000']);
+	});
+
+	test('offers anime when some but not all titles are anime', () => {
+		const akira = seerr(movie(1, 'Akira', 1988, 1, {genreIds: [16], originalLanguage: 'ja'}));
+		const other = lib({Type: 'Movie', Name: 'Akira Kurosawa doc', ProductionYear: 1988, Genres: ['Documentary']});
+		const filters = availableFilters([akira, other]);
+		expect(filters.map((f) => f.id)).toEqual(['anime']);
+		expect(passesFilter(akira, filters[0])).toBe(true);
+		expect(passesFilter(other, filters[0])).toBe(false);
+	});
+
+	test('a filter hides people and episodes, which have no decade', () => {
+		const filter = {id: 'decade:1980', decade: 1980};
+		expect(passesFilter(lib({Type: 'Person', Name: 'X'}), filter)).toBe(false);
+		expect(passesFilter(lib({Type: 'Movie', Name: 'X', ProductionYear: 1984}), filter)).toBe(true);
+		expect(passesFilter(lib({Type: 'Person', Name: 'X'}), null)).toBe(true);
+	});
 });

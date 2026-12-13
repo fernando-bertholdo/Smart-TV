@@ -242,6 +242,17 @@
 	margin: 0 0 24px 0;
 }
 
+/* Filter chips under the tabs, offered only when they would narrow the results. */
+.filterRow {
+	margin: -8px 0 20px 0;
+}
+
+.filterChipActive {
+	background: rgba(var(--theme-on-surface-rgb, 255, 255, 255), 0.85);
+	border-color: rgba(var(--theme-on-surface-rgb, 255, 255, 255), 0.85);
+	color: var(--theme-surface, #101010);
+}
+
 /* Results Container */
 .resultsContainer {
 	margin-top: 8px;
@@ -430,5 +441,6 @@
 }
 
 .recentList  { .flex-wrap-gap(12px); }
+.filterRow   { .flex-wrap-gap(12px); }
 .resultItems { .flex-row-gap(20px); }
 .grid        { .flex-wrap-gap(30px; 20px); }
