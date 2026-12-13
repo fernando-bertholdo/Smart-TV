@@ -72,12 +72,20 @@ export const peekCardRect = (cardRect, areaRect, scale = 1, minLeft = EDGE * sca
 	return {left: Math.round(left), top: Math.round(top), width: Math.round(width)};
 };
 
-// Where the drawer sits: from just under the row to the bottom of the home area, or nowhere when
-// the row sits too low to leave room for it.
+// Where the drawer sits: from just under the row down to the bottom of the home area. A row low on
+// the screen, like the first one under the featured banner, gets it above instead, over the banner,
+// so the cards stay in view. With room on neither side it covers the bottom of the area.
 export const drawerPlacement = (rowRect, areaRect, scale = 1) => {
-	const top = rowRect.bottom - areaRect.top - DRAWER_OVERLAP * scale;
-	const height = Math.min(DRAWER_H * scale, areaRect.height - top);
-	if (height < DRAWER_MIN_H * scale) return null;
-	return {top: Math.round(top), height: Math.round(height)};
+	const overlap = DRAWER_OVERLAP * scale;
+	const minHeight = DRAWER_MIN_H * scale;
+	const maxHeight = DRAWER_H * scale;
+	const below = rowRect.bottom - areaRect.top - overlap;
+	const belowHeight = Math.min(maxHeight, areaRect.height - below);
+	if (belowHeight >= minHeight) return {top: Math.round(below), height: Math.round(belowHeight)};
+	const rowTop = (rowRect.top != null ? rowRect.top : rowRect.bottom) - areaRect.top + overlap;
+	const aboveHeight = Math.min(maxHeight, rowTop);
+	if (aboveHeight >= minHeight) return {top: Math.round(rowTop - aboveHeight), height: Math.round(aboveHeight)};
+	const height = Math.min(maxHeight, areaRect.height);
+	return {top: Math.round(areaRect.height - height), height: Math.round(height)};
 };
 

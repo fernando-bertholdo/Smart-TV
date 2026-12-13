@@ -296,7 +296,7 @@ const MediaCard = ({item, serverUrl, cardType = 'portrait', rowImageType = 'post
 					</div>
 				)}
 
-				{item._arrived && <span className={css.arrivedBadge}>{$L('New')}</span>}
+				{item._arrived && <span className={css.arrivedBadge} data-testid="arrival-badge">{$L('New')}</span>}
 
 				{previewPhase !== 'idle' && (
 					<>
