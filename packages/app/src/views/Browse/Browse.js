@@ -579,6 +579,7 @@ const Browse = ({
 		const targetIndex = focusableRowFrom(fromRowIndex - 1, -1);
 		if (targetIndex < 0) {
 			if (showFeaturedBar !== false && featuredItems.length > 0) {
+				captureHeroFlip(false);
 				setBrowseMode('featured');
 				setTimeout(() => Spotlight.focus('featured-banner'), 50);
 			} else if (settings.navbarPosition !== 'left') {
@@ -587,7 +588,7 @@ const Browse = ({
 			return;
 		}
 		scrollToRow(targetIndex, true);
-	}, [showFeaturedBar, featuredItems.length, settings.navbarPosition, scrollToRow, setBrowseMode, focusableRowFrom]);
+	}, [showFeaturedBar, featuredItems.length, settings.navbarPosition, scrollToRow, setBrowseMode, focusableRowFrom, captureHeroFlip]);
 
 	filteredRowsRef.current = filteredRows;
 
