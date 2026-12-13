@@ -49,9 +49,6 @@ const readSiloWatchlist = async (api) => {
 	return items;
 };
 
-// Request cards past those read so far, so the tab's count says how many there are to page through.
-const unreadRequests = (body) => Math.max(0, (body?.totalResults || 0) - (body?.results?.length || 0));
-
 // Silo's watchlist lists each title's age rating, so its cards go through the parental filter right away,
 // and one with no rating stays out while any rating is blocked.
 // The watchlist row's own date rides along as _listedAt, for whatever wants to say when a title joined the list.
