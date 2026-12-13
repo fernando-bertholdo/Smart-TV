@@ -1,4 +1,4 @@
-import {formatClockTime, shiftedNow} from './clock';
+import {staleDstShiftMs, formatClockTime, shiftedNow} from './clock';
 
 // Built from local parts so the expected hour holds in whatever timezone this runs in.
 const at = (hours, minutes) => new Date(2026, 7, 4, hours, minutes);
@@ -51,5 +51,26 @@ describe('shiftedNow', () => {
 	test('handles either end of the range', () => {
 		expect(formatClockTime(shiftedNow(12), '24-hour')).toBe('01:05');
 		expect(formatClockTime(shiftedNow(-12), '24-hour')).toBe('01:05');
+	});
+});
+
+describe('staleDstShiftMs', () => {
+	const dateWithOffset = (minutes) => ({getTimezoneOffset: () => minutes});
+
+	test('takes an hour off when a São Paulo set still applies summer time', () => {
+		expect(staleDstShiftMs(dateWithOffset(120), 'America/Sao_Paulo')).toBe(-3600000);
+	});
+
+	test('leaves a São Paulo set on its fixed offset alone', () => {
+		expect(staleDstShiftMs(dateWithOffset(180), 'America/Sao_Paulo')).toBe(0);
+	});
+
+	test('leaves zones that still observe summer time alone', () => {
+		expect(staleDstShiftMs(dateWithOffset(240), 'America/New_York')).toBe(0);
+		expect(staleDstShiftMs(dateWithOffset(120), null)).toBe(0);
+	});
+
+	test('ignores a difference larger than an hour', () => {
+		expect(staleDstShiftMs(dateWithOffset(0), 'America/Sao_Paulo')).toBe(0);
 	});
 });
