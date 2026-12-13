@@ -36,10 +36,11 @@ describe('useHomePeek placement', () => {
 		expect(corner.top + 315 + 170).toBeLessThanOrEqual(1080);
 	});
 
-	test('the drawer opens under the row, or not at all when the row is too low', () => {
-		expect(drawerPlacement({bottom: 500}, area)).toEqual({top: 476, height: 470});
-		expect(drawerPlacement({bottom: 800}, area)).toEqual({top: 776, height: 304});
-		expect(drawerPlacement({bottom: 900}, area)).toBe(null);
+	test('the drawer opens under the row, above a row that sits low, or over the bottom', () => {
+		expect(drawerPlacement({top: 100, bottom: 500}, area)).toEqual({top: 476, height: 470});
+		expect(drawerPlacement({top: 400, bottom: 800}, area)).toEqual({top: 776, height: 304});
+		expect(drawerPlacement({top: 518, bottom: 1003}, area)).toEqual({top: 72, height: 470});
+		expect(drawerPlacement({top: 200, bottom: 1000}, area)).toEqual({top: 610, height: 470});
 	});
 
 	test('sizes follow the UI scale', () => {
