@@ -90,7 +90,7 @@ export const PeekCard = memo(({api, item, rect, serverUrl, stillsEnabled, onStil
 	const progress = item.UserData?.PlayedPercentage || 0;
 	const episode = episodeLine(item);
 	return (
-		<div className={css.peekCard} style={{left: rect.left + 'px', top: rect.top + 'px', width: rect.width + 'px'}} aria-hidden="true">
+		<div className={css.peekCard} data-testid="home-peek-card" style={{left: rect.left + 'px', top: rect.top + 'px', width: rect.width + 'px'}} aria-hidden="true">
 			<div className={css.peekArt}>
 				<StillLayers layers={layers} />
 				<div className={css.peekArtShade} />
@@ -154,7 +154,7 @@ export const PeekDrawer = memo(({item, top, height, serverUrl, stillUrl, rowTitl
 	const episode = episodeLine(item);
 	const art = stillUrl || backdropOf(serverUrl, item, 1280);
 	return (
-		<div className={css.drawer} style={{top: top + 'px', height: height + 'px'}}>
+		<div className={css.drawer} data-testid="home-peek-drawer" style={{top: top + 'px', height: height + 'px'}}>
 			<div className={css.drawerArt} style={art ? {backgroundImage: `url("${art}")`} : undefined} />
 			<div className={css.drawerShade} />
 			<div className={css.drawerInfo}>
