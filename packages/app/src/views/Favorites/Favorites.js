@@ -78,6 +78,10 @@ const handleHomeToolbarKeyDown = createToolbarKeyDown('favorites-active-tab');
 const handleLibraryToolbarKeyDown = createToolbarKeyDown('favorites-grid');
 const handleTabsKeyDown = createToolbarKeyDown('favorites-grid', 'favorites-toolbar');
 const handleHomeGridKeyDown = createGridKeyDown(css.grid, 'favorites-active-tab');
+// My List has no tab row, so Up from its top row goes straight to the toolbar, and Down from
+// the toolbar straight to the grid; aimed at the tab row, both keys went nowhere.
+const handleMyListGridKeyDown = createGridKeyDown(css.grid, 'favorites-toolbar');
+const handleMyListToolbarKeyDown = createToolbarKeyDown('favorites-grid');
 const handleLibraryGridKeyDown = createGridKeyDown(css.grid, 'favorites-letter-hash');
 
 // Local build: initialTab='watchlist' opens the screen as "My List", the watchlist tab alone,
@@ -501,7 +505,7 @@ const Favorites = ({onSelectItem, onSelectPerson, onSelectSeerrItem, onHome, bac
 				<ToolbarContainer
 					className={css.toolbar}
 					spotlightId="favorites-toolbar"
-					onKeyDown={isHome ? handleHomeToolbarKeyDown : handleLibraryToolbarKeyDown}
+					onKeyDown={myList ? handleMyListToolbarKeyDown : isHome ? handleHomeToolbarKeyDown : handleLibraryToolbarKeyDown}
 				>
 					<SpottableButton className={css.toolbarBtn} onClick={onHome} spotlightId="favorites-home-btn">
 						<svg className={css.toolbarIcon} viewBox="0 0 24 24">
@@ -577,7 +581,7 @@ const Favorites = ({onSelectItem, onSelectPerson, onSelectSeerrItem, onHome, bac
 								verticalScrollbar="hidden"
 								spacing={20}
 								onScrollStop={handleScrollStop}
-								onKeyDown={isHome ? handleHomeGridKeyDown : handleLibraryGridKeyDown}
+								onKeyDown={myList ? handleMyListGridKeyDown : isHome ? handleHomeGridKeyDown : handleLibraryGridKeyDown}
 								spotlightId="favorites-grid"
 							/>
 						</div>
