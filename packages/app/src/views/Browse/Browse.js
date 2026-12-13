@@ -1245,6 +1245,7 @@ const Browse = ({
 						item={homePeek.drawer.item}
 						top={homePeek.drawer.top}
 						height={homePeek.drawer.height}
+						offsetLeft={homePeek.drawer.left}
 						rowTitle={homePeek.drawer.rowTitle}
 						stillUrl={homePeek.drawer.stillUrl}
 						serverUrl={getItemServerUrl(homePeek.drawer.item)}

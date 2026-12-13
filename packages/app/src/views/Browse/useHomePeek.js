@@ -59,11 +59,15 @@ const useHomePeek = ({enabled, isVisible, browseMode, mainContentRef, contentRow
 		const cardEl = typeof document !== 'undefined' ? document.activeElement : null;
 		const rowEl = cardEl && cardEl.closest ? cardEl.closest('[data-row-index]') : null;
 		if (!area || !rowEl) return false;
-		const placement = drawerPlacement(rowEl.getBoundingClientRect(), area.getBoundingClientRect(), rootScale());
+		const areaRect = area.getBoundingClientRect();
+		const placement = drawerPlacement(rowEl.getBoundingClientRect(), areaRect, rootScale());
 		if (!placement) return false;
+		// Starts where the row's title starts, so the side bar never sits on top of it.
+		const titleEl = rowEl.querySelector('h2');
+		const left = titleEl ? Math.max(0, Math.round(titleEl.getBoundingClientRect().left - areaRect.left)) : 0;
 		clearPeek();
 		const rowIndex = Number(rowEl.getAttribute('data-row-index'));
-		setDrawer({item, cardEl, stillUrl: stillRef.current, rowTitle: rowTitleAt(rowIndex), ...placement});
+		setDrawer({item, cardEl, stillUrl: stillRef.current, rowTitle: rowTitleAt(rowIndex), left, ...placement});
 		return true;
 	}, [enabled, clearPeek, mainContentRef, rowTitleAt]);
 

@@ -126,7 +126,7 @@ const DrawerContainer = SpotlightContainerDecorator({
 
 // The panel OK opens under the focused card's row. Up or Back closes it and puts focus back on
 // the card, Down closes it and moves on to the next row.
-export const PeekDrawer = memo(({item, top, height, serverUrl, stillUrl, rowTitle, onPlay, onOpen, onClose}) => {
+export const PeekDrawer = memo(({item, top, height, offsetLeft = 0, serverUrl, stillUrl, rowTitle, onPlay, onOpen, onClose}) => {
 	useEffect(() => {
 		if (!item) return undefined;
 		// A beat later than the OK that opened it, so the key's own handling is done with the card.
@@ -154,7 +154,7 @@ export const PeekDrawer = memo(({item, top, height, serverUrl, stillUrl, rowTitl
 	const episode = episodeLine(item);
 	const art = stillUrl || backdropOf(serverUrl, item, 1280);
 	return (
-		<div className={css.drawer} data-testid="home-peek-drawer" style={{top: top + 'px', height: height + 'px'}}>
+		<div className={css.drawer} data-testid="home-peek-drawer" style={{top: top + 'px', height: height + 'px', left: offsetLeft + 'px'}}>
 			<div className={css.drawerArt} style={art ? {backgroundImage: `url("${art}")`} : undefined} />
 			<div className={css.drawerShade} />
 			<div className={css.drawerInfo}>
