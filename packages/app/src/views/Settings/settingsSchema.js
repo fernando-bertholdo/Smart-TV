@@ -505,6 +505,7 @@ export const SETTINGS_SCHEMA = [
 					{kind: KIND.OPTION, key: 'shuffleContentType', label: () => $L('Shuffle Content Type Filter'), options: getContentTypeOptions, fallback: () => $L('Movies & TV Shows'), icon: 'shuffle', when: (ctx) => ctx.settings.showShuffleButton, valueAsSubtitle: true},
 					{kind: KIND.TOGGLE, key: 'showGenresButton', label: () => $L('Show Genres Button'), desc: () => $L('Show the genres button in the navigation bar'), icon: 'theater_comedy'},
 					{kind: KIND.TOGGLE, key: 'showFavoritesButton', label: () => $L('Show Favorites Button'), desc: () => $L('Show the favorites button in the navigation bar'), icon: 'favorite'},
+					{kind: KIND.OPTION, key: 'myListLayout', label: () => $L('My List Layout'), options: () => [{value: 'panel', label: $L('Panel')}, {value: 'classic', label: $L('Classic')}], fallback: () => $L('Panel'), icon: 'bookmark_border'},
 					{kind: KIND.TOGGLE, key: 'showMyListButton', label: () => $L('Show My List Button'), desc: () => $L('Show the My List button in the navigation bar'), icon: 'bookmark_border'},
 					{kind: KIND.TOGGLE, key: 'showLiveTvButton', label: () => $L('Show Live TV Button'), desc: () => $L('Show the Live TV button in the navigation bar when the server has a Live TV library'), icon: 'live_tv', when: (ctx) => ctx.hasLiveTv},
 					{kind: KIND.TOGGLE, key: 'showLibrariesInToolbar', label: () => $L('Show Libraries in Toolbar'), desc: () => $L('Show the libraries button in the navigation bar'), icon: 'video_library'},

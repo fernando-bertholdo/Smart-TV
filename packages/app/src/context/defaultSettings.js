@@ -271,6 +271,8 @@ export const defaultSettings = {
 	// Local build: the left rail drawn as in the Home redesign (marked current screen, round focus,
 	// dark open panel, clock in the corner capsule). 'classic' keeps the stock rail.
 	sidebarRailStyle: 'focus',
+	// Local build: My List as a fixed info panel beside a five-column grid, newest first ('classic' = the stock grid).
+	myListLayout: 'panel',
 	navbarAlwaysExpanded: false,
 	oledMode: 'off',
 	screensaverEnabled: true,
