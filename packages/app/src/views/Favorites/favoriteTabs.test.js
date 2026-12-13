@@ -83,14 +83,18 @@ describe('FAVORITE_TAB_TYPES', () => {
 });
 
 describe('cardMetrics', () => {
-	it('measures a poster the way the flat grid always has', () => {
+	it('makes a poster cell as wide as a 2:3 poster of its height plus the card margin', () => {
 		expect(cardMetrics('portrait', 'medium')).toEqual({
 			posterHeight: 270,
-			itemSize: {minWidth: 170, minHeight: 340}
+			itemSize: {minWidth: 200, minHeight: 310}
 		});
 		expect(cardMetrics('portrait', 'extraLarge')).toEqual({
 			posterHeight: 440,
-			itemSize: {minWidth: 270, minHeight: 530}
+			itemSize: {minWidth: 313, minHeight: 480}
+		});
+		['small', 'medium', 'large', 'extraLarge'].forEach((size) => {
+			const {posterHeight, itemSize} = cardMetrics('portrait', size);
+			expect(Math.abs((itemSize.minWidth - 20) * 1.5 - posterHeight)).toBeLessThanOrEqual(1);
 		});
 	});
 
