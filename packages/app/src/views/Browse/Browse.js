@@ -376,8 +376,9 @@ const Browse = ({
 	const [arrivalsSeen, setArrivalsSeen] = useState(0);
 	const markedRows = useMemo(() => withArrivals(dataRows, since), [dataRows, since, arrivalsSeen]); // eslint-disable-line react-hooks/exhaustive-deps
 	const filteredRows = useMemo(() => (partyRow ? [partyRow, ...markedRows] : markedRows), [partyRow, markedRows]);
-	// Home F swaps the old bars for its own hero, led by what arrived from Minha lista.
-	const heroFOn = peekEnabled && settings.featuredBarStyle === 'moonfin';
+	// Home F swaps the old bars for its own hero, led by what arrived from Minha lista. It takes the place of
+	// the default bar and of the short Banner; the other styles, picked on purpose, keep their own bar.
+	const heroFOn = peekEnabled && (settings.featuredBarStyle === 'moonfin' || settings.featuredBarStyle === 'banner');
 	const arrivalSlides = useArrivalSlides({enabled: heroFOn && arrivalsOn, rows: markedRows, api, getItemServerUrl});
 	const heroFSlides = useMemo(() => (heroFOn ? heroSlides(featuredItems, arrivalSlides) : []), [heroFOn, featuredItems, arrivalSlides]);
 	const handleHeroSlideOpened = useCallback((slide) => {
@@ -938,10 +939,10 @@ const Browse = ({
 	// With peek cards on, Home opens the way they were drawn for: the big media bar on top with the
 	// first row showing along its bottom, and Down hands the whole screen to the rows.
 	const rowPeek = browseMode === 'featured' && showFeaturedBar && featuredItems.length > 0
-		? rowPeekHeight(peekEnabled && !settings.mediaBarRowPeek ? {...settings, mediaBarRowPeek: true} : settings, filteredRows[0])
+		? rowPeekHeight(peekEnabled ? {...settings, mediaBarRowPeek: true, ...(heroFOn ? {featuredBarStyle: 'moonfin'} : null)} : settings, filteredRows[0])
 		: 0;
 
-	const bannerOverRows = browseMode === 'featured' && settings.featuredBarStyle === 'banner';
+	const bannerOverRows = browseMode === 'featured' && settings.featuredBarStyle === 'banner' && !heroFOn;
 
 	// Rows mode leaves the scroller wherever the last row pinned it, and the peek and the Banner bar show its top.
 	useLayoutEffect(() => {
