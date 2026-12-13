@@ -2625,5 +2625,14 @@
     "+1 version": "+1 versão",
     "+{n} versions": "+{n} versões",
     "{decade}s": "Anos {decade}",
-    "Anime": "Anime"
+    "Anime": "Anime",
+    "Peek Cards": "Prévia nos cards",
+    "A card that rests in focus grows with stills of the title, and OK opens its details under the row.": "Ao parar num card, ele cresce com fotos de cena do título, e o OK abre os detalhes embaixo da fileira.",
+    "more info": "mais informações",
+    "Full Page": "Página completa",
+    "back to the row": "voltar para a fileira",
+    "next row": "próxima fileira",
+    "New": "Novo",
+    "New on Your Watchlist": "Novidades na Minha lista",
+    "Mark watchlist titles that became available since your last visit on this device.": "Marca os títulos da sua lista que ficaram disponíveis desde a sua última visita neste aparelho."
 }

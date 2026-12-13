@@ -70,7 +70,7 @@ const ROW_OPTION_KEYS = [
 export const HOME_LOOK_KEYS = [
 	'homeRows', 'rowImageTypes', 'homeRowsImageType', 'seasonalRow', 'mergeContinueWatchingNextUp', 'mergeRecentRowsByType', 'mergeRecentRowsAcrossTypes', 'hideWatchedInRecentRows',
 	'displayRewatchRow', 'watchedIndicatorBehavior', 'useSeriesThumbnails', 'cardFocusZoom', 'classicHomeRowsPadding',
-	'modernHomeRowsPadding', 'homeRowOverlay', 'showPosterLabels', 'modernCardsOnMyMediaRow',
+	'modernHomeRowsPadding', 'homeRowOverlay', 'homePeekCards', 'showPosterLabels', 'modernCardsOnMyMediaRow',
 	'hideHomeWatchProgress', 'hideHomeUnwatchedCount'
 ];
 

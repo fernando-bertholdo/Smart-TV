@@ -3135,5 +3135,14 @@
 	"+1 version": "+1 version",
 	"+{n} versions": "+{n} versions",
 	"{decade}s": "{decade}s",
-	"Anime": "Anime"
+	"Anime": "Anime",
+	"Peek Cards": "Peek Cards",
+	"A card that rests in focus grows with stills of the title, and OK opens its details under the row.": "A card that rests in focus grows with stills of the title, and OK opens its details under the row.",
+	"more info": "more info",
+	"Full Page": "Full Page",
+	"back to the row": "back to the row",
+	"next row": "next row",
+	"New": "New",
+	"New on Your Watchlist": "New on Your Watchlist",
+	"Mark watchlist titles that became available since your last visit on this device.": "Mark watchlist titles that became available since your last visit on this device."
 }
