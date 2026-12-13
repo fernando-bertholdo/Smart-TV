@@ -238,7 +238,12 @@ const Browse = ({
 
 	const useModernRows = settings.homeRowsStyle !== 'v1';
 	const RowComponent = useModernRows ? ModernMediaRow : ClassicMediaRow;
-	const showTopInfoArea = !useModernRows && settings.homeRowOverlay !== false;
+	// Peek cards: a card resting in focus grows with stills, OK opens the drawer under its row.
+	// They share the card with the media preview, so they stay off while that one is on.
+	const peekEnabled = settings.homePeekCards === true && !useModernRows && mediaPreviewMode(settings) === 'off';
+	// The peek card and its drawer carry the focused title's name and facts, so the info area over
+	// the rows would only say it twice and push the rows down. With them on, the rows get the screen.
+	const showTopInfoArea = !useModernRows && settings.homeRowOverlay !== false && !peekEnabled;
 	const rowSpacing = homeRowSpacing(settings);
 
 	const {
@@ -717,9 +722,6 @@ const Browse = ({
 		}
 	}, [onSelectItem, onSelectLibrary, onSelectGame, onOpenRecordings, onPlayRecording, onBlurItemThemeMusic, onLeaveThemeMusic, rememberFocus, mediaPreview]);
 
-	// Peek cards: a card resting in focus grows with stills, OK opens the drawer under its row.
-	// They share the card with the media preview, so they stay off while that one is on.
-	const peekEnabled = settings.homePeekCards === true && !useModernRows && mediaPreviewMode(settings) === 'off';
 	const rowTitleAt = useCallback((index) => filteredRowsRef.current[index]?.title || '', []);
 	const playPeekItem = useCallback((item) => handleSelectItem(item, true), [handleSelectItem]);
 	const homePeek = useHomePeek({
@@ -917,8 +919,10 @@ const Browse = ({
 		window.cancelAnimationFrame(settleRef.current.frame);
 	}, []);
 
+	// With peek cards on, Home opens the way they were drawn for: the big media bar on top with the
+	// first row showing along its bottom, and Down hands the whole screen to the rows.
 	const rowPeek = browseMode === 'featured' && showFeaturedBar && featuredItems.length > 0
-		? rowPeekHeight(settings, filteredRows[0])
+		? rowPeekHeight(peekEnabled && !settings.mediaBarRowPeek ? {...settings, mediaBarRowPeek: true} : settings, filteredRows[0])
 		: 0;
 
 	const bannerOverRows = browseMode === 'featured' && settings.featuredBarStyle === 'banner';

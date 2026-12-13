@@ -1,7 +1,17 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 import Spotlight from '@enact/spotlight';
 import {rootScale} from '../../utils/rootScale';
-import {canPeek, drawerPlacement, peekCardRect, peekDwellMs} from './homePeekLayout';
+import {canPeek, drawerPlacement, peekCardRect, peekDwellMs, rowsPushFor} from './homePeekLayout';
+
+const PUSH_MS = 220;
+
+const setPush = (node, shift) => {
+	const transform = shift ? `translateY(${shift}px)` : '';
+	node.style.webkitTransition = `-webkit-transform ${PUSH_MS}ms ease-out`;
+	node.style.transition = `transform ${PUSH_MS}ms ease-out`;
+	node.style.webkitTransform = transform;
+	node.style.transform = transform;
+};
 
 const useHomePeek = ({enabled, isVisible, browseMode, mainContentRef, contentRowsRef, rowTitleAt, onPlay, onOpen}) => {
 	const [peek, setPeek] = useState(null);
@@ -10,6 +20,38 @@ const useHomePeek = ({enabled, isVisible, browseMode, mainContentRef, contentRow
 	const stillRef = useRef(null);
 	const drawerRef = useRef(null);
 	drawerRef.current = drawer;
+	// The rows under an open drawer slide down out of its way, like a list opening, and slide back
+	// when it closes. Only transform moves, so the rows keep their layout and their scroll spots.
+	const pushedRef = useRef({nodes: [], timer: null});
+
+	const releaseRows = useCallback(() => {
+		const pushed = pushedRef.current;
+		if (!pushed.nodes.length) return;
+		const nodes = pushed.nodes;
+		pushed.nodes = [];
+		nodes.forEach((node) => setPush(node, 0));
+		clearTimeout(pushed.timer);
+		pushed.timer = setTimeout(() => nodes.forEach((node) => {
+			if (pushedRef.current.nodes.indexOf(node) >= 0) return;
+			node.style.webkitTransition = '';
+			node.style.transition = '';
+		}), PUSH_MS + 40);
+	}, []);
+
+	const pushRowsBelow = useCallback((rowIndex, drawerBottom) => {
+		const rows = contentRowsRef.current;
+		if (!rows) return;
+		const below = Array.prototype.filter.call(rows.querySelectorAll('[data-row-index]'),
+			(node) => Number(node.getAttribute('data-row-index')) > rowIndex);
+		if (!below.length) return;
+		const next = below.reduce((first, node) => (
+			Number(node.getAttribute('data-row-index')) < Number(first.getAttribute('data-row-index')) ? node : first));
+		const shift = rowsPushFor(next.getBoundingClientRect().top, drawerBottom, rootScale());
+		if (!shift) return;
+		clearTimeout(pushedRef.current.timer);
+		pushedRef.current.nodes = below;
+		below.forEach((node) => setPush(node, shift));
+	}, [contentRowsRef]);
 
 	const clearPeek = useCallback(() => {
 		clearTimeout(timerRef.current);
@@ -23,6 +65,7 @@ const useHomePeek = ({enabled, isVisible, browseMode, mainContentRef, contentRow
 		if (drawerRef.current) {
 			setDrawer(null);
 			drawerRef.current = null;
+			releaseRows();
 		}
 		if (!enabled || !canPeek(item) || Spotlight.getPointerMode()) return;
 		const cardEl = typeof document !== 'undefined' ? document.activeElement : null;
@@ -40,17 +83,18 @@ const useHomePeek = ({enabled, isVisible, browseMode, mainContentRef, contentRow
 			const rect = peekCardRect(cardEl.getBoundingClientRect(), bounds, rootScale(), 0);
 			setPeek({item, rect: {...rect, left: rect.left + startX - areaRect.left}});
 		}, peekDwellMs());
-	}, [enabled, clearPeek, mainContentRef, contentRowsRef]);
+	}, [enabled, clearPeek, mainContentRef, contentRowsRef, releaseRows]);
 
 	const closeDrawer = useCallback((direction) => {
 		const current = drawerRef.current;
 		if (!current) return;
 		setDrawer(null);
 		drawerRef.current = null;
+		releaseRows();
 		if (!direction || !current.cardEl) return;
 		Spotlight.focus(current.cardEl);
 		if (direction === 'down') Spotlight.move('down');
-	}, []);
+	}, [releaseRows]);
 
 	// OK on a card that can peek opens the drawer, unless it was asked to play.
 	const trySelect = useCallback((item, autoPlay) => {
@@ -68,8 +112,9 @@ const useHomePeek = ({enabled, isVisible, browseMode, mainContentRef, contentRow
 		clearPeek();
 		const rowIndex = Number(rowEl.getAttribute('data-row-index'));
 		setDrawer({item, cardEl, stillUrl: stillRef.current, rowTitle: rowTitleAt(rowIndex), left, ...placement});
+		if (placement.below) pushRowsBelow(rowIndex, areaRect.top + placement.top + placement.height);
 		return true;
-	}, [enabled, clearPeek, mainContentRef, rowTitleAt]);
+	}, [enabled, clearPeek, mainContentRef, rowTitleAt, pushRowsBelow]);
 
 	const handleBack = useCallback(() => {
 		if (!drawerRef.current) return false;
@@ -100,7 +145,10 @@ const useHomePeek = ({enabled, isVisible, browseMode, mainContentRef, contentRow
 		if (drawerRef.current) closeDrawer();
 	}, [enabled, isVisible, browseMode, clearPeek, closeDrawer]);
 
-	useEffect(() => () => clearTimeout(timerRef.current), []);
+	useEffect(() => () => {
+		clearTimeout(timerRef.current);
+		clearTimeout(pushedRef.current.timer);
+	}, []);
 
 	return {peek, drawer, onFocusItem, trySelect, handleBack, closeDrawer, onStill, playFromDrawer, openFromDrawer};
 };
