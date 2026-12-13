@@ -5,7 +5,7 @@
 // library, ready. This module asks it now and then, remembers what it saw, and tells listeners
 // when a request moves to another step. Servers without the companion answer 404 and are never
 // asked again; anything else that goes wrong is simply retried on the next round.
-import {api, getApiKey, getServerUrl, getServerType} from './jellyfinApi';
+import {api, getApiKey, getServerUrl, getServerType, getUserId} from './jellyfinApi';
 import * as seerrApi from './seerrApi';
 
 export const COMPANION_PORT = 8097;
@@ -139,11 +139,45 @@ const checkStarted = () => {
 	}
 };
 
+// Finished requests the viewer has already looked at (opened the title), kept on the device per
+// account so the notice doesn't come back after a restart.
+const dismissedKey = () => `moonfin_local_requests_seen:${getUserId?.() || ''}`;
+let dismissed = null;
+const dismissedSet = () => {
+	if (!dismissed) {
+		try {
+			dismissed = new Set(JSON.parse(window.localStorage.getItem(dismissedKey()) || '[]'));
+		} catch (e) {
+			dismissed = new Set();
+		}
+	}
+	return dismissed;
+};
+
+// Opening a title's page counts as having seen the notice: a finished request for it leaves the
+// capsule and the row. The list only holds the viewer's own requests, so only they can do this.
+export const dismissTitle = ({tmdb, libraryId} = {}) => {
+	const hits = requests.filter((r) => r.etapa === 'pronto' && (
+		(tmdb && String(r.tmdb) === String(tmdb)) || (libraryId && artFor(r)?.libraryId === libraryId)
+	));
+	const set = dismissedSet();
+	const fresh = hits.filter((r) => !set.has(r.pedido_id));
+	if (!fresh.length) return;
+	fresh.forEach((r) => set.add(r.pedido_id));
+	try {
+		window.localStorage.setItem(dismissedKey(), JSON.stringify([...set].slice(-200)));
+	} catch (e) {
+		// Storage full or unavailable: it still holds for this session.
+	}
+	emit();
+};
+
 // What the capsule and the row show: open requests first, then the ones that just finished and
-// that the viewer hasn't started yet.
+// that the viewer hasn't started or opened yet.
 export const visibleRequests = (list = requests, surface = 'row') => [
 	...list.filter(isOpen),
-	...list.filter((r) => r.etapa === 'pronto' && Date.now() - readyAt(r) < (READY_MS[surface] || READY_MS.row) && !isStarted(r))
+	...list.filter((r) => r.etapa === 'pronto' && Date.now() - readyAt(r) < (READY_MS[surface] || READY_MS.row) &&
+		!isStarted(r) && !dismissedSet().has(r.pedido_id))
 ];
 
 const baseUrl = () => {
@@ -236,6 +270,7 @@ export const reset = () => {
 	requests = [];
 	seen.clear();
 	started.clear();
+	dismissed = null;
 	lastShown = '';
 	seeded = false;
 	unsupported = false;

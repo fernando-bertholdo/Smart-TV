@@ -2,6 +2,7 @@ jest.mock('./jellyfinApi', () => ({
 	getApiKey: () => 'tok',
 	getServerUrl: () => 'http://192.168.15.106:8096',
 	getServerType: () => 'jellyfin',
+	getUserId: () => 'u1',
 	api: {getItem: jest.fn()}
 }));
 jest.mock('./seerrApi', () => ({
@@ -96,5 +97,27 @@ describe('request progress', () => {
 		expect(require('./jellyfinApi').api.getItem).toHaveBeenCalledWith('abc');
 		expect(rp.visibleRequests(undefined, 'capsule')).toHaveLength(0);
 		expect(rp.visibleRequests(undefined, 'row')).toHaveLength(0);
+	});
+
+	test('opening the title clears a finished request, and it stays cleared', async () => {
+		window.localStorage.clear();
+		const r = req('pronto');
+		answer([r]);
+		await rp.refresh();
+		await settle();
+		expect(rp.visibleRequests(undefined, 'row')).toHaveLength(1);
+		rp.dismissTitle({tmdb: 999});
+		expect(rp.visibleRequests(undefined, 'row')).toHaveLength(1);
+		rp.dismissTitle({libraryId: 'abc'});
+		expect(rp.visibleRequests(undefined, 'row')).toHaveLength(0);
+		expect(JSON.parse(window.localStorage.getItem('moonfin_local_requests_seen:u1'))).toEqual(['88']);
+	});
+
+	test('opening a title does not clear a request still on its way', async () => {
+		window.localStorage.clear();
+		answer([req('preparo')]);
+		await rp.refresh();
+		rp.dismissTitle({tmdb: '687163'});
+		expect(rp.visibleRequests(undefined, 'capsule')).toHaveLength(1);
 	});
 });
