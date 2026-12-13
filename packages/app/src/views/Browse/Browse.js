@@ -381,6 +381,16 @@ const Browse = ({
 	const heroFOn = peekEnabled && (settings.featuredBarStyle === 'moonfin' || settings.featuredBarStyle === 'banner');
 	const arrivalSlides = useArrivalSlides({enabled: heroFOn && arrivalsOn, rows: markedRows, api, getItemServerUrl});
 	const heroFSlides = useMemo(() => (heroFOn ? heroSlides(featuredItems, arrivalSlides) : []), [heroFOn, featuredItems, arrivalSlides]);
+	// Home F moves between the hero and the rows like a page scroll: the rows (and the hero leaving or coming
+	// back) slide by transform from where they were to where the new mode puts them, instead of jumping.
+	const heroFlipRef = useRef(null);
+	const [heroGhost, setHeroGhost] = useState(false);
+	const captureHeroFlip = useCallback((leaving) => {
+		const node = contentRowsRef.current;
+		if (!heroFOn || !node) return;
+		heroFlipRef.current = node.getBoundingClientRect().top;
+		if (leaving) setHeroGhost(true);
+	}, [heroFOn]);
 	const handleHeroSlideOpened = useCallback((slide) => {
 		if (!slide?._arrivalId) return;
 		markArrivalOpened(slide._arrivalId);
@@ -859,9 +869,47 @@ const Browse = ({
 
 	// The banner unmounts as soon as the mode flips, so the row takes focus right away.
 	const handleNavigateDownFromFeatured = useCallback(() => {
+		captureHeroFlip(true);
 		setBrowseMode('rows');
 		scrollToRow(focusableRowFrom(0, 1), true);
-	}, [scrollToRow, setBrowseMode, focusableRowFrom]);
+	}, [scrollToRow, setBrowseMode, focusableRowFrom, captureHeroFlip]);
+
+	useLayoutEffect(() => {
+		const from = heroFlipRef.current;
+		heroFlipRef.current = null;
+		const node = contentRowsRef.current;
+		if (from === null || !node) return undefined;
+		const delta = from - node.getBoundingClientRect().top;
+		if (Math.abs(delta) < 2) {
+			setHeroGhost(false);
+			return undefined;
+		}
+		const leaving = browseMode === 'rows';
+		const hero = document.querySelector(leaving ? '[data-testid="home-hero-f-ghost"]' : '[data-testid="home-hero-f"]');
+		const place = (el, y, transition) => {
+			if (!el) return;
+			el.style.webkitTransition = transition;
+			el.style.transition = transition;
+			el.style.webkitTransform = y === null ? '' : `translate3d(0, ${y}px, 0)`;
+			el.style.transform = y === null ? '' : `translate3d(0, ${y}px, 0)`;
+		};
+		place(node, delta, 'none');
+		place(hero, leaving ? 0 : delta, 'none');
+		void node.offsetHeight; // the start positions land before the slide begins
+		const ease = '-webkit-transform 0.38s cubic-bezier(0.22, 0.61, 0.36, 1), transform 0.38s cubic-bezier(0.22, 0.61, 0.36, 1)';
+		place(node, 0, ease);
+		place(hero, leaving ? -delta : 0, ease);
+		const done = setTimeout(() => {
+			place(node, null, '');
+			place(hero, null, '');
+			setHeroGhost(false);
+		}, 420);
+		return () => {
+			clearTimeout(done);
+			place(node, null, '');
+			place(hero, null, '');
+		};
+	}, [browseMode]); // eslint-disable-line react-hooks/exhaustive-deps
 
 	// Back below the top row returns the list to it rather than leaving, so the exit
 	// prompt only shows from the top of the screen.
@@ -881,14 +929,16 @@ const Browse = ({
 	}, [backHandlerRef, isVisible, browseMode, scrollToRow, focusableRowFrom]);
 
 	const handleFeaturedFocusCallback = useCallback(() => {
+		if (liveRef.current.browseMode !== 'featured') captureHeroFlip(false);
 		setBrowseMode('featured');
 		// Picking from the bar should come back to the bar, not to a row left earlier.
 		lastFocusedRowRef.current = null;
 		detailSectionRef.current?.clearFocusedItem();
-	}, [setBrowseMode]);
+	}, [setBrowseMode, captureHeroFlip]);
 
 	const handleRowFocus = useCallback((rowIndex) => {
 		if (liveRef.current.browseMode !== 'rows') {
+			if (liveRef.current.browseMode === 'featured') captureHeroFlip(true);
 			setBrowseMode('rows');
 		}
 		if (typeof rowIndex !== 'number') return;
@@ -908,7 +958,7 @@ const Browse = ({
 			return;
 		}
 		settleRow(rowIndex, rowChanged ? 2 : 1, contentRowsRef.current?.scrollTop);
-	}, [setBrowseMode, pinMainScroll, settleRow, loadSectionsNear]);
+	}, [setBrowseMode, pinMainScroll, settleRow, loadSectionsNear, captureHeroFlip]);
 
 	const backdropTimerRef = useRef(null);
 	const handleFocusItem = useCallback((item) => {
@@ -983,7 +1033,8 @@ const Browse = ({
 				{featuredItems.length > 0 && showFeaturedBar !== false && (
 					heroFOn ? (
 						<HeroF
-							isVisible={browseMode === 'featured'}
+							isVisible={browseMode === 'featured' || heroGhost}
+							ghost={heroGhost && browseMode !== 'featured'}
 							browseVisible={isVisible}
 							slides={heroFSlides}
 							settings={settings}

@@ -546,7 +546,9 @@ const Favorites = ({onSelectItem, onSelectPerson, onSelectSeerrItem, onHome, bac
 			<div className={`${css.page} ${css.mlPage}`}>
 				<div className={css.mlHeader}>
 					<div className={css.mlTitle}>{$L('My List')}</div>
-					<div className={css.mlCount}>{$L('{count} titles').replace('{count}', displayTotal)}</div>
+					{!(displayLoading && !displayTotal) && (
+						<div className={css.mlCount}>{$L('{count} titles').replace('{count}', displayTotal)}</div>
+					)}
 				</div>
 				<ToolbarContainer className={css.mlToolbar} spotlightId="favorites-toolbar" onKeyDown={handleMyListToolbarKeyDown}>
 					<SpottableButton className={`${css.mlChip} ${css.mlHome}`} onClick={onHome} spotlightId="favorites-home-btn" aria-label={$L('Home')}>

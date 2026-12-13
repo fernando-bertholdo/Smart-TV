@@ -4,6 +4,7 @@ import {getServerType} from '../services/jellyfinApi';
 import {seerrGenreBackdrop} from './seerrGenreArt';
 import hydrateRequestMediaItems, {hydrateRecentlyAddedItems, hydrateWatchlistItems} from './seerrHydration';
 import {libraryIdOf} from './seerrTarget';
+import {fetchMyListOrder} from '../services/myListOrder';
 
 const HOME_ROW_LIMIT = 20;
 
@@ -264,6 +265,11 @@ export const fetchSeerrHomeRow = async (rowId, {userId} = {}) => {
 			case 'recentlyAdded':
 				return (await hydrateRecentlyAddedItems((await seerrApi.getRecentlyAdded(HOME_ROW_LIMIT)).results || [])).map(normalizeMediaItem);
 			case 'yourWatchlist': {
+				// Local build: newest first, in the order the homelab companion gives (as on the My List screen).
+				const order = await fetchMyListOrder().catch(() => null);
+				if (order && order.length > 0) {
+					return (await hydrateWatchlistItems(order.slice(0, HOME_ROW_LIMIT))).map(normalizeMediaItem);
+				}
 				const results = ((await seerrApi.getWatchlist(1)).results || []).slice(0, HOME_ROW_LIMIT);
 				return (await hydrateWatchlistItems(results)).map(normalizeMediaItem);
 			}

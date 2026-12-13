@@ -82,6 +82,7 @@ const Meta = ({item}) => {
 
 const HeroF = memo(({
 	isVisible,
+	ghost = false,
 	browseVisible = true,
 	slides,
 	settings,
@@ -190,10 +191,11 @@ const HeroF = memo(({
 	const resumable = isResumable(current);
 	const dots = Math.min(count, MAX_DOTS);
 	const activeDot = activeDotIndex(index, count);
-	const buttonProps = {onKeyDown: handleKeyDown, onFocus: handleFocus, onBlur: handleBlur};
+	// A ghost is the hero on its way out, sliding up with the rows: seen, never focused.
+	const buttonProps = {onKeyDown: handleKeyDown, onFocus: handleFocus, onBlur: handleBlur, spotlightDisabled: ghost};
 
 	return (
-		<div className={`${browseCss.featuredBanner} ${css.hero}`} data-testid='home-hero-f'>
+		<div className={`${browseCss.featuredBanner} ${css.hero} ${ghost ? css.ghost : ''}`} data-testid={ghost ? 'home-hero-f-ghost' : 'home-hero-f'}>
 			<div className={browseCss.featuredBackdrop}>
 				{backdrop && <img key={current.Id} className={css.backdrop} src={backdrop} alt='' />}
 			</div>

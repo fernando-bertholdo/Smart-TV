@@ -15,9 +15,18 @@
 	background: rgb(@bg);
 }
 
+// Out of the layout, under the rows that slide over it.
+.ghost {
+	position: absolute !important;
+	top: 0;
+	left: 0;
+	z-index: 0 !important;
+	pointer-events: none;
+}
+
+// No fade on the picture itself: on the Q7 (perf-low) an opacity animation on a full-screen image
+// left it painted black although it was loaded and on top.
 .backdrop {
-	-webkit-animation: heroFadeIn 0.6s ease both;
-	animation: heroFadeIn 0.6s ease both;
 	object-position: center 20%;
 }
 
