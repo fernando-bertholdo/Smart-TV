@@ -62,7 +62,7 @@ const RequestIsland = ({clock, onOpenRequest, floating = false, hidden = false})
 				<RequestRing request={lead} size={52} />
 				<div className={css.text}>
 					<div className={css.title}>{`${titleOf(lead)}${moreF}`}</div>
-					<div className={css.line}>{requestLine(lead)}</div>
+					<div className={css.line}>{lead.etapa === 'pronto' ? 'Pronto para assistir' : requestLine(lead)}</div>
 				</div>
 			</div>
 		);

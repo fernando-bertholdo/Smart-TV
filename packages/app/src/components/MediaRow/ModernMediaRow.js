@@ -363,6 +363,8 @@ const areRowPropsEqual = (prev, next) => {
 	for (let i = 0; i < prev.items.length; i++) {
 		if (prev.items[i].Id !== next.items[i].Id) return false;
 		if (!sameCardUserData(prev.items[i], next.items[i])) return false;
+		// Local build: request cards change text and poster under the same Id.
+		if (prev.items[i]._localCardKey !== next.items[i]._localCardKey) return false;
 	}
 	return true;
 };

@@ -66,16 +66,20 @@
 .ring {
 	position: relative;
 	flex: 0 0 auto;
+	overflow: hidden;
+	border-radius: 50%;
 }
 
 .ringPoster {
+	// An absolutely placed <img> with width/height auto takes the picture's own size (342x513 for
+	// a w342 poster) even with all four edges set, so the size is given explicitly.
 	position: absolute;
 	top: 6px;
 	left: 6px;
-	right: 6px;
-	bottom: 6px;
-	width: auto;
-	height: auto;
+	width: calc(100% - 12px);
+	height: calc(100% - 12px);
+	max-width: none;
+	overflow: hidden;
 	border-radius: 50%;
 	object-fit: cover;
 	background: rgba(255, 255, 255, 0.08);

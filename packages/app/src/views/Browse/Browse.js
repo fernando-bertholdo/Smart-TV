@@ -80,7 +80,8 @@ const requestsRow = (requests) => {
 				_seerr: true,
 				_seerrType: 'item',
 				_seerrMediaType: mediaType,
-				_seerrRaw: {mediaId: Number(r.tmdb), mediaType}
+				_seerrRaw: {mediaId: Number(r.tmdb), mediaType},
+				_localCardKey: `${r.etapa}|${titleOf(r)}|${posterOf(r)}|${ready ? artFor(r)?.libraryId || '' : ''}`
 			};
 		})
 	};
@@ -156,6 +157,11 @@ const Browse = ({
 	}, [homeRowsConfig, displayCollectionsRows, displayGenresRows, displayPlaylistsRows, unifiedLibraryMode, serverUrl, serverType]);
 	const {isEnabled: seerrEnabled, isAuthenticated: seerrAuthenticated, user: seerrUser, pluginInfo} = useSeerr();
 	const requestProgress = useRequestProgress(seerrEnabled);
+	// The list itself stays the same object when only a title or poster arrives, so the row is
+	// rebuilt from what its cards show.
+	const requestCardsKey = visibleRequests(requestProgress)
+		.map((r) => `${r.pedido_id}|${r.etapa}|${titleOf(r)}|${posterOf(r)}|${artFor(r)?.libraryId || ''}`)
+		.join('/');
 	const recommendationsSupported = pluginInfo?.recommendationsSupported === true;
 	const seerrUserId = seerrUser?.seerrUserId;
 	const {rows: seerrRows, pending: seerrPending} = useSeerrRows({
@@ -334,7 +340,7 @@ const Browse = ({
 			pendingRows,
 			emptySections
 		});
-		const onTheWay = requestsRow(requestProgress);
+		const onTheWay = requestCardsKey ? requestsRow(requestProgress) : null;
 		if (onTheWay) result.unshift(onTheWay);
 		const prev = prevFilteredRowsRef.current;
 		const requestCards = (rows) => (rows?.[0]?.id === 'local-requests-on-the-way'
@@ -343,7 +349,7 @@ const Browse = ({
 		if (sameRowList(prev, result) && requestCards(prev) === requestCards(result)) return prev;
 		prevFilteredRowsRef.current = result;
 		return result;
-	}, [allRowData, seerrRows, externalRows, homeRowsConfig, pluginSectionsConfig, rowBuildSettings, pendingSections, pendingRows, emptySections, requestProgress]);
+	}, [allRowData, seerrRows, externalRows, homeRowsConfig, pluginSectionsConfig, rowBuildSettings, pendingSections, pendingRows, emptySections, requestProgress, requestCardsKey]);
 	// The rows can come back from a cache built before the watched state last moved, so what's
 	// known now is laid over them rather than fetched again.
 	const dataRows = useUserDataRows(builtRows);
