@@ -311,3 +311,24 @@
 	margin-left: 16px;
 	background: rgba(255, 255, 255, 0.08);
 }
+
+// Local build: the screen a sidebar pick opens fades in (see App's screenEnter effect).
+.panelsRoot,
+.homeLayer {
+	height: 100%;
+}
+
+@-webkit-keyframes screenIn {
+	from { opacity: 0; }
+	to { opacity: 1; }
+}
+
+@keyframes screenIn {
+	from { opacity: 0; }
+	to { opacity: 1; }
+}
+
+.screenEnter {
+	-webkit-animation: screenIn 220ms ease-out both;
+	animation: screenIn 220ms ease-out both;
+}

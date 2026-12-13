@@ -256,6 +256,25 @@ const AppContent = (props) => {
 	}, [settingsLoaded, user?.Id, serverUrl, legacyBlockedRatings, updateSettings]);
 
 	const [panelIndex, setPanelIndex] = useState(PANELS.LOGIN);
+	// Local build: with the modern rail, a screen picked from it fades in instead of cutting in.
+	// Only the incoming screen's own layer animates, and only its opacity.
+	const prevPanelRef = useRef(panelIndex);
+	useEffect(() => {
+		const prev = prevPanelRef.current;
+		prevPanelRef.current = panelIndex;
+		if (prev === panelIndex || settings.navbarPosition !== 'left' || settings.sidebarRailStyle === 'classic') return undefined;
+		const still = [PANELS.LOGIN, PANELS.PLAYER, PANELS.GAME_PLAYER];
+		if (still.indexOf(prev) >= 0 || still.indexOf(panelIndex) >= 0) return undefined;
+		const el = document.querySelector('.' + (panelIndex === PANELS.BROWSE ? css.homeLayer : css.panelsRoot));
+		if (!el) return undefined;
+		el.classList.remove(css.screenEnter);
+		// Read back so the browser restarts the animation on the same element.
+		void el.offsetWidth;
+		el.classList.add(css.screenEnter);
+		const timer = setTimeout(() => el.classList.remove(css.screenEnter), 320);
+		return () => clearTimeout(timer);
+	// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [panelIndex]);
 	// Local build: the modern rail hands its clock to the capsule in the top right corner.
 	const floatingClock = useClock(settings.navbarPosition === 'left' && settings.sidebarRailStyle !== 'classic' && settings.showClock !== false);
 
@@ -2520,7 +2539,7 @@ const AppContent = (props) => {
 			) : null}
 			<ItemMenuProvider onPlay={handlePlayFromMenu} onOpenItem={handleSelectItem} backRef={itemMenuBackRef}>
 				<Suspense fallback={<PanelLoader />}>
-					<Panels index={panelIndex} noCloseButton noAnimation>
+					<Panels index={panelIndex} noCloseButton noAnimation className={css.panelsRoot}>
 						<Panel>
 							<Login onLoggedIn={handleLoggedIn} backHandlerRef={backHandlerRef} />
 						</Panel>
@@ -2781,7 +2800,7 @@ const AppContent = (props) => {
 				{/* Covered screens hide Home rather than unmount it, so going back is instant and lands on
 				the same card. It's let go at sign in and during playback, which wants the memory. */}
 				{panelIndex !== PANELS.LOGIN && panelIndex !== PANELS.PLAYER && panelIndex !== PANELS.GAME_PLAYER && (
-					<HomeLayer style={panelIndex === PANELS.BROWSE ? null : hiddenStyle}>
+					<HomeLayer className={css.homeLayer} style={panelIndex === PANELS.BROWSE ? null : hiddenStyle}>
 						<Browse
 							onSelectItem={handleSelectItem}
 							onSelectLibrary={handleSelectLibrary}
