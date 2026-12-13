@@ -265,7 +265,10 @@ const selectMediaSource = (mediaSources, capabilities, options, passthroughSetti
 		if (source) return source;
 	}
 
-	const scored = mediaSources.map(source => {
+	// Versions that already failed to open on this device for this item are skipped while another remains.
+	const excluded = Array.isArray(options.excludeMediaSourceIds) ? options.excludeMediaSourceIds : [];
+	const candidates = excluded.length ? mediaSources.filter((s) => !excluded.includes(s.Id)) : mediaSources;
+	const scored = (candidates.length ? candidates : mediaSources).map(source => {
 		let score = 0;
 		const playMethodResult = getPlayMethod(source, capabilities, options, passthroughSettings);
 
@@ -298,11 +301,17 @@ const selectMediaSource = (mediaSources, capabilities, options, passthroughSetti
 				if (s.Codec === 'truehd' && capabilities.truehd) trackScore = 15;
 				else if (s.Codec === 'eac3') trackScore = 10;
 				else if (s.Codec === 'ac3') trackScore = 8;
+				// Opus and Vorbis are listed for MKV, but a Samsung Q7 (Tizen 4) stalled ~90 s preparing an
+				// Opus MKV that a sibling AAC version of the same episode opened in 2 s. Kept playable, ranked last.
+				else if (s.Codec === 'opus' || s.Codec === 'vorbis') trackScore = 1;
 				else if (s.Channels >= 6) trackScore = 5;
 				else trackScore = 3;
 				return trackScore > best.score ? {stream: s, score: trackScore} : best;
 			}, {stream: null, score: 0});
 			score += bestAudio.score;
+			// A version whose only playable audio is Opus/Vorbis loses to any sibling with AAC/AC3/EAC3,
+			// even one with lower resolution: starting quickly beats a sharper picture that may not open.
+			if (bestAudio.score === 1) score -= 30;
 		} else if (sourceAudioStreams.length > 0) {
 			// No compatible audio streams at all, penalize
 			score -= 10;

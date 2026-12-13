@@ -264,6 +264,9 @@ const Player = ({item, resume, initialMediaSourceId, initialAudioIndex, initialS
 		hasPreview: isTrickplayOn(settings) && hasTrickplayPreview(item.Id, mediaSourceId)
 	});
 	const [hasTriedTranscode, setHasTriedTranscode] = useState(false);
+	// Versions of the current item that failed to open here. The viewer never picked one, so
+	// another version that plays directly is tried before converting the failed one on the server.
+	const refusedSourcesRef = useRef({itemId: null, ids: []});
 	const [focusRow, setFocusRow] = useState('bottom');
 	const isLiveTV = item.Type === 'TvChannel';
 	const liveProgram = useLiveProgram(item, isLiveTV);
@@ -767,7 +770,7 @@ const Player = ({item, resume, initialMediaSourceId, initialAudioIndex, initialS
 	 * then holds play until the first buffer fill so startup opens on a moving
 	 * picture instead of a stall.
 	 */
-	const openAndPrepare = useCallback(async ({url, playMethod: method, mediaSource, resumeTicks = 0, hasNativePendingSub = false, shouldAbort = null}) => {
+	const openAndPrepare = useCallback(async ({url, playMethod: method, mediaSource, resumeTicks = 0, hasNativePendingSub = false, shouldAbort = null, prepareTimeoutMs = 120000}) => {
 		const isHls = typeof url === 'string' && url.includes('.m3u8');
 		const isTranscode = method === playback.PlayMethod.Transcode;
 
@@ -910,7 +913,7 @@ const Player = ({item, resume, initialMediaSourceId, initialAudioIndex, initialS
 			ondrmevent: () => {}
 		});
 
-		const prepareTimeout = 120000;
+		const prepareTimeout = prepareTimeoutMs;
 		let prepareTimer;
 		try {
 			await Promise.race([
@@ -1492,7 +1495,13 @@ const Player = ({item, resume, initialMediaSourceId, initialAudioIndex, initialS
 					isInGroup ? null : settings
 				);
 				const effectiveBitrate = selectedQuality || settings.maxBitrate || undefined;
+				if (refusedSourcesRef.current.itemId !== item?.Id) refusedSourcesRef.current = {itemId: item?.Id, ids: []};
+				const refusedSources = refusedSourcesRef.current.ids;
+				// Only when nobody chose the version, and at most two refusals before the server converts one.
+				const canTryOtherVersion = !isLiveTV && !initialMediaSourceId && refusedSources.length < 2 &&
+					(item?.MediaSources?.length || 0) > refusedSources.length + 1;
 				const playbackInfoOptions = {
+					...(refusedSources.length ? {excludeMediaSourceIds: refusedSources.slice()} : {}),
 					startPositionTicks: startPosition,
 					maxBitrate: effectiveBitrate,
 					enableDirectPlay: directAllowed,
@@ -1821,7 +1830,9 @@ const Player = ({item, resume, initialMediaSourceId, initialAudioIndex, initialS
 						mediaSource: result.mediaSource,
 						resumeTicks: startPosition,
 						hasNativePendingSub: wantsNativeSub,
-						shouldAbort: () => !stillCurrent()
+						shouldAbort: () => !stillCurrent(),
+						// A version that doesn't open within this is given up on for the next one.
+						prepareTimeoutMs: canTryOtherVersion && result.playMethod === playback.PlayMethod.DirectPlay ? 25000 : 120000
 					});
 				} catch (prepareErr) {
 					// AVPlay refusing a stream at prepare rejects here without reaching
@@ -1829,6 +1840,20 @@ const Player = ({item, resume, initialMediaSourceId, initialAudioIndex, initialS
 					if (!stillCurrent() || isLiveTV || isPreroll(item) ||
 							result.playMethod === playback.PlayMethod.Transcode) {
 						throw prepareErr;
+					}
+					if (canTryOtherVersion && result.mediaSourceId) {
+						console.warn('[Player] Version did not open, trying the next version that plays directly:', result.mediaSourceId);
+						serverLogger.playback('Playback: version rejected at prepare, trying another version', {
+							itemId: item?.Id,
+							mediaSourceId: result.mediaSourceId,
+							container: result.mediaSource?.Container,
+							error: prepareErr?.message || String(prepareErr)
+						});
+						refusedSourcesRef.current.ids.push(result.mediaSourceId);
+						cleanupAVPlay();
+						avplayReadyRef.current = false;
+						setTuneRevision((revision) => revision + 1);
+						return;
 					}
 					serverLogger.playback('Playback: direct stream rejected at prepare, falling back to transcode', {
 						itemId: item?.Id,

@@ -462,6 +462,12 @@ const Details = ({
 	// preferences would never get a say.
 	const subtitleChosenRef = useRef(false);
 	const audioChosenRef = useRef(false);
+	// Same for the version: the first one is only what the server listed first, so
+	// until one is picked here the player chooses the version this device plays best.
+	const versionChosenRef = useRef(false);
+	useEffect(() => {
+		versionChosenRef.current = false;
+	}, [item?.Id]);
 
 	// Until a track is picked here, show the one playback will start on. It follows
 	// the settings along with the version and audio on screen.
@@ -490,7 +496,7 @@ const Details = ({
 		const selectedAudio = audioStreamsList[selectedAudioIndex];
 		const subtitleStream = selectedSubtitleIndex >= 0 ? subtitleStreamsList[selectedSubtitleIndex] : null;
 		return {
-			mediaSourceId: playMediaSource.Id,
+			...(versionChosenRef.current || (item.MediaSources?.length || 0) <= 1 ? {mediaSourceId: playMediaSource.Id} : {}),
 			...(audioChosenRef.current ? {audioStreamIndex: selectedAudio?.Index} : {}),
 			...(subtitleChosenRef.current ? {subtitleStreamIndex: subtitleStream?.Index ?? -1} : {})
 		};
@@ -844,6 +850,7 @@ const Details = ({
 			return;
 		}
 		setSelectedVersionIndex(index);
+		versionChosenRef.current = true;
 		const ms = item.MediaSources[index];
 		const versionAudioStreams = ms.MediaStreams?.filter(s => s.Type === 'Audio') || [];
 		if (ms.DefaultAudioStreamIndex != null) {
