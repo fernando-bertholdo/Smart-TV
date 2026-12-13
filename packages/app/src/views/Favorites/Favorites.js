@@ -92,7 +92,7 @@ const PANEL_ITEM_SIZE = {minWidth: 180, minHeight: 314};
 const PANEL_SPACING = 38;
 const PANEL_FILTERS = [
 	{key: 'all', label: 'All'},
-	{key: 'available', label: 'Available'},
+	{key: 'available', label: 'Available titles'},
 	{key: 'requested', label: 'Requested titles'}
 ];
 const handlePanelGridKeyDown = (e) => {
