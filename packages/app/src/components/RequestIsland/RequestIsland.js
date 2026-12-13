@@ -46,7 +46,7 @@ export const requestLine = (r) => {
 // top right corner instead (floating), out of the remote's path; the "On the way" row opens it.
 const RequestIsland = ({clock, onOpenRequest, floating = false, hidden = false}) => {
 	const requests = useRequestProgress(true);
-	const visible = visibleRequests(requests);
+	const visible = visibleRequests(requests, 'capsule');
 	const lead = visible[0];
 	const handleClick = useCallback(() => {
 		if (lead) onOpenRequest?.(lead);

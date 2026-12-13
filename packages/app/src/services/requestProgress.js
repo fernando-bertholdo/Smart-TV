@@ -5,13 +5,15 @@
 // library, ready. This module asks it now and then, remembers what it saw, and tells listeners
 // when a request moves to another step. Servers without the companion answer 404 and are never
 // asked again; anything else that goes wrong is simply retried on the next round.
-import {getApiKey, getServerUrl, getServerType} from './jellyfinApi';
+import {api, getApiKey, getServerUrl, getServerType} from './jellyfinApi';
 import * as seerrApi from './seerrApi';
 
 export const COMPANION_PORT = 8097;
 const ACTIVE_MS = 20 * 1000;
 const IDLE_MS = 2 * 60 * 1000;
-const JUST_READY_MS = 6 * 60 * 60 * 1000;
+// A finished request stays in view until the viewer starts watching it, or for a while if nobody
+// does: briefly in the capsule, a day in the "On the way" row.
+export const READY_MS = {capsule: 60 * 60 * 1000, row: 24 * 60 * 60 * 1000};
 
 export const STAGES = ['pedido', 'busca', 'preparo', 'biblioteca', 'pronto'];
 const OPEN = new Set(['pedido', 'busca', 'preparo', 'biblioteca']);
@@ -39,6 +41,7 @@ export const STAGE_COLORS = {
 let requests = [];
 const seen = new Map();
 let seeded = false;
+let lastShown = '';
 let unsupported = false;
 let timer = null;
 let polling = false;
@@ -66,12 +69,6 @@ const readyAt = (r) => {
 	const t = r.horarios?.pronto;
 	return t ? new Date(t).getTime() : 0;
 };
-
-// What the capsule and the row show: open requests first, then the ones that just finished.
-export const visibleRequests = (list = requests) => [
-	...list.filter(isOpen),
-	...list.filter((r) => r.etapa === 'pronto' && Date.now() - readyAt(r) < JUST_READY_MS)
-];
 
 export const stepOf = (r) => {
 	const i = STAGES.indexOf(r.etapa);
@@ -116,6 +113,39 @@ export const artFor = (r) => {
 export const titleOf = (r) => artFor(r)?.title || r.titulo || 'Seu pedido';
 export const posterOf = (r) => artFor(r)?.poster || null;
 
+// Library copies the viewer has started (played, or with a resume point), by Jellyfin id.
+const started = new Map();
+const isStarted = (r) => {
+	const id = artFor(r)?.libraryId;
+	return Boolean(id && started.get(id));
+};
+
+const checkStarted = () => {
+	for (const r of requests) {
+		if (r.etapa !== 'pronto' || Date.now() - readyAt(r) >= READY_MS.row) continue;
+		const id = artFor(r)?.libraryId;
+		if (!id || started.get(id) || !api?.getItem) continue;
+		Promise.resolve()
+			.then(() => api.getItem(id))
+			.then((item) => {
+				const d = item?.UserData || {};
+				const now = Boolean(d.Played || d.PlaybackPositionTicks > 0 || d.LastPlayedDate);
+				if (now !== Boolean(started.get(id))) {
+					started.set(id, now);
+					emit();
+				}
+			})
+			.catch(() => {});
+	}
+};
+
+// What the capsule and the row show: open requests first, then the ones that just finished and
+// that the viewer hasn't started yet.
+export const visibleRequests = (list = requests, surface = 'row') => [
+	...list.filter(isOpen),
+	...list.filter((r) => r.etapa === 'pronto' && Date.now() - readyAt(r) < (READY_MS[surface] || READY_MS.row) && !isStarted(r))
+];
+
 const baseUrl = () => {
 	if (getServerType?.() === 'plex') return null;
 	const server = getServerUrl?.();
@@ -144,7 +174,11 @@ const apply = (list) => {
 	}
 	seeded = true;
 	const after = list.map((r) => `${r.pedido_id}${r.etapa}${r.progresso}${r.legenda_ptbr}`).join('|');
-	if (before !== after) emit();
+	// A finished request can also leave view just because time passed.
+	const shown = ['capsule', 'row'].map((k) => visibleRequests(list, k).map((r) => r.pedido_id).join(',')).join('|');
+	if (before !== after || shown !== lastShown) emit();
+	lastShown = shown;
+	checkStarted();
 };
 
 const poll = async () => {
@@ -201,6 +235,8 @@ export const reset = () => {
 	timer = null;
 	requests = [];
 	seen.clear();
+	started.clear();
+	lastShown = '';
 	seeded = false;
 	unsupported = false;
 	emit();
