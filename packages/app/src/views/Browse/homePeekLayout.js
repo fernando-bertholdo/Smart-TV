@@ -81,7 +81,7 @@ export const drawerPlacement = (rowRect, areaRect, scale = 1) => {
 	const maxHeight = DRAWER_H * scale;
 	const below = rowRect.bottom - areaRect.top - overlap;
 	const belowHeight = Math.min(maxHeight, areaRect.height - below);
-	if (belowHeight >= minHeight) return {top: Math.round(below), height: Math.round(belowHeight)};
+	if (belowHeight >= minHeight) return {top: Math.round(below), height: Math.round(belowHeight), below: true};
 	const rowTop = (rowRect.top != null ? rowRect.top : rowRect.bottom) - areaRect.top + overlap;
 	const aboveHeight = Math.min(maxHeight, rowTop);
 	if (aboveHeight >= minHeight) return {top: Math.round(rowTop - aboveHeight), height: Math.round(aboveHeight)};
@@ -89,3 +89,10 @@ export const drawerPlacement = (rowRect, areaRect, scale = 1) => {
 	return {top: Math.round(areaRect.height - height), height: Math.round(height)};
 };
 
+// How far the rows under an open drawer slide down: from where the next row's top sits to a little
+// past the drawer's bottom edge, both in screen pixels. Zero when the next row is already clear.
+export const ROWS_PUSH_GAP = 24;
+export const rowsPushFor = (nextRowTop, drawerBottom, scale = 1) => {
+	const shift = Math.round(drawerBottom + ROWS_PUSH_GAP * scale - nextRowTop);
+	return shift > 0 ? shift : 0;
+};

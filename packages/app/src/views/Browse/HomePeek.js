@@ -3,7 +3,7 @@ import Spottable from '@enact/spotlight/Spottable';
 import Spotlight from '@enact/spotlight';
 import SpotlightContainerDecorator from '@enact/spotlight/SpotlightContainerDecorator';
 import $L from '@enact/i18n/$L';
-import {getFeaturedBackdropUrl} from '../../utils/helpers';
+import {getFeaturedBackdropUrl, getImageUrl} from '../../utils/helpers';
 import {getPerfTier} from '../../utils/perfTier';
 import {KEYS} from '../../utils/keys';
 import {loadPeekStills} from '../../services/peekStills';
@@ -17,6 +17,38 @@ import css from './HomePeek.module.less';
 // keep their own focus and scrolling, and the TV only composites opacity and transform.
 
 const backdropOf = (serverUrl, item, maxWidth) => getFeaturedBackdropUrl(serverUrl, item, {maxWidth, quality: 80});
+
+// The title's own stylized logo, as the info area and the media bar show it. Episodes borrow
+// their series logo.
+export const peekLogoUrl = (serverUrl, item, maxWidth) => {
+	if (!item) return null;
+	if (item._externalLogoUrl) return item._externalLogoUrl;
+	if (!serverUrl) return null;
+	if (item.Type === 'Episode' || item.Type === 'Season') {
+		const logoId = item.ParentLogoItemId || item.SeriesId;
+		return item.ParentLogoImageTag && logoId
+			? getImageUrl(serverUrl, logoId, 'Logo', {maxWidth, quality: 80, tag: item.ParentLogoImageTag})
+			: null;
+	}
+	return item.ImageTags && item.ImageTags.Logo
+		? getImageUrl(serverUrl, item.Id, 'Logo', {maxWidth, quality: 80, tag: item.ImageTags.Logo})
+		: null;
+};
+
+// The logo stands in for the written title, and the title comes back if the logo fails to load.
+const TitleArt = ({item, serverUrl, maxWidth, className, logoClassName}) => {
+	const url = peekLogoUrl(serverUrl, item, maxWidth);
+	const [failed, setFailed] = useState(null);
+	const handleError = useCallback(() => setFailed(url), [url]);
+	if (url && failed !== url) {
+		return (
+			<div className={className}>
+				<img className={logoClassName} src={url} alt={peekTitle(item)} onError={handleError} />
+			</div>
+		);
+	}
+	return <div className={className}>{peekTitle(item)}</div>;
+};
 
 // Two stacked layers take turns: the next still is set on the hidden one, which then fades in
 // over the other. Low tier sets skip the slow push in and only fade.
@@ -94,7 +126,7 @@ export const PeekCard = memo(({api, item, rect, serverUrl, stillsEnabled, onStil
 			<div className={css.peekArt}>
 				<StillLayers layers={layers} />
 				<div className={css.peekArtShade} />
-				<div className={css.peekTitle}>{peekTitle(item)}</div>
+				<TitleArt item={item} serverUrl={serverUrl} maxWidth={500} className={css.peekTitle} logoClassName={css.peekLogo} />
 			</div>
 			<div className={css.peekBody}>
 				<div className={css.peekActions}>
@@ -164,7 +196,7 @@ export const PeekDrawer = memo(({item, top, height, offsetLeft = 0, serverUrl, s
 						{left && <span>{left}</span>}
 					</div>
 				)}
-				<div className={css.drawerTitle}>{peekTitle(item)}</div>
+				<TitleArt item={item} serverUrl={serverUrl} maxWidth={800} className={css.drawerTitle} logoClassName={css.drawerLogo} />
 				{episode && <div className={css.drawerEpisode}>{episode}</div>}
 				<div className={css.peekFacts}>
 					{facts.map((fact) => <span key={fact} className={css.fact}>{fact}</span>)}

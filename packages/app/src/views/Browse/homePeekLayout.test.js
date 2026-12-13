@@ -1,4 +1,4 @@
-import {canPeek, drawerPlacement, peekCardRect, peekFacts, remainingLine} from './homePeekLayout';
+import {canPeek, drawerPlacement, peekCardRect, peekFacts, remainingLine, rowsPushFor} from './homePeekLayout';
 
 const TICKS_PER_MINUTE = 60 * 10000000;
 
@@ -37,13 +37,19 @@ describe('useHomePeek placement', () => {
 	});
 
 	test('the drawer opens under the row, above a row that sits low, or over the bottom', () => {
-		expect(drawerPlacement({top: 100, bottom: 500}, area)).toEqual({top: 476, height: 470});
-		expect(drawerPlacement({top: 400, bottom: 800}, area)).toEqual({top: 776, height: 304});
+		expect(drawerPlacement({top: 100, bottom: 500}, area)).toEqual({top: 476, height: 470, below: true});
+		expect(drawerPlacement({top: 400, bottom: 800}, area)).toEqual({top: 776, height: 304, below: true});
 		expect(drawerPlacement({top: 518, bottom: 1003}, area)).toEqual({top: 72, height: 470});
 		expect(drawerPlacement({top: 200, bottom: 1000}, area)).toEqual({top: 610, height: 470});
 	});
 
 	test('sizes follow the UI scale', () => {
 		expect(peekCardRect({left: 800, top: 500, width: 200, height: 300}, area, 0.5).width).toBe(280);
+	});
+
+	test('the rows under the drawer slide just past its bottom edge', () => {
+		expect(rowsPushFor(520, 946)).toBe(450);
+		expect(rowsPushFor(520, 946, 2)).toBe(474);
+		expect(rowsPushFor(1000, 946)).toBe(0);
 	});
 });
