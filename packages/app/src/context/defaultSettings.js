@@ -341,8 +341,9 @@ export const defaultSettings = {
 	hideHomeWatchProgress: false,
 	hideHomeUnwatchedCount: false,
 	homeRowOverlay: true,
-	homePeekCards: false,
-	homeArrivalBadges: false,
+	// Fork: on for every profile of this household.
+	homePeekCards: true,
+	homeArrivalBadges: true,
 	excludedGenres: [],
 	autoAdvance: true,
 	autoAdvanceInterval: 8,
