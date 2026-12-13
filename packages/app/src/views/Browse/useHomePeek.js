@@ -13,7 +13,7 @@ const setPush = (node, shift) => {
 	node.style.transform = transform;
 };
 
-const useHomePeek = ({enabled, isVisible, browseMode, mainContentRef, contentRowsRef, rowTitleAt, onPlay, onOpen}) => {
+const useHomePeek = ({enabled, isVisible, browseMode, mainContentRef, contentRowsRef, onPlay, onOpen}) => {
 	const [peek, setPeek] = useState(null);
 	const [drawer, setDrawer] = useState(null);
 	const timerRef = useRef(null);
@@ -111,10 +111,10 @@ const useHomePeek = ({enabled, isVisible, browseMode, mainContentRef, contentRow
 		const left = titleEl ? Math.max(0, Math.round(titleEl.getBoundingClientRect().left - areaRect.left)) : 0;
 		clearPeek();
 		const rowIndex = Number(rowEl.getAttribute('data-row-index'));
-		setDrawer({item, cardEl, stillUrl: stillRef.current, rowTitle: rowTitleAt(rowIndex), left, ...placement});
+		setDrawer({item, cardEl, stillUrl: stillRef.current, left, ...placement});
 		if (placement.below) pushRowsBelow(rowIndex, areaRect.top + placement.top + placement.height);
 		return true;
-	}, [enabled, clearPeek, mainContentRef, rowTitleAt, pushRowsBelow]);
+	}, [enabled, clearPeek, mainContentRef, pushRowsBelow]);
 
 	const handleBack = useCallback(() => {
 		if (!drawerRef.current) return false;

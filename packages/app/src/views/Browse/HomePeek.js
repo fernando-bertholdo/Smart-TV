@@ -36,18 +36,20 @@ export const peekLogoUrl = (serverUrl, item, maxWidth) => {
 };
 
 // The logo stands in for the written title, and the title comes back if the logo fails to load.
-const TitleArt = ({item, serverUrl, maxWidth, className, logoClassName}) => {
+// In a boxed title the logo or the name sits at the bottom left of a box of fixed height, so a tall
+// logo and a wide one take the same room and everything under them stays put.
+const TitleArt = ({item, serverUrl, maxWidth, className, logoClassName, innerClassName}) => {
 	const url = peekLogoUrl(serverUrl, item, maxWidth);
 	const [failed, setFailed] = useState(null);
 	const handleError = useCallback(() => setFailed(url), [url]);
-	if (url && failed !== url) {
-		return (
-			<div className={className}>
-				<img className={logoClassName} src={url} alt={peekTitle(item)} onError={handleError} />
-			</div>
-		);
-	}
-	return <div className={className}>{peekTitle(item)}</div>;
+	const content = url && failed !== url
+		? <img className={logoClassName} src={url} alt={peekTitle(item)} onError={handleError} />
+		: peekTitle(item);
+	return (
+		<div className={className}>
+			{innerClassName ? <span className={innerClassName}>{content}</span> : content}
+		</div>
+	);
 };
 
 // Two stacked layers take turns: the next still is set on the hidden one, which then fades in
@@ -158,7 +160,7 @@ const DrawerContainer = SpotlightContainerDecorator({
 
 // The panel OK opens under the focused card's row. Up or Back closes it and puts focus back on
 // the card, Down closes it and moves on to the next row.
-export const PeekDrawer = memo(({item, top, height, offsetLeft = 0, serverUrl, stillUrl, rowTitle, onPlay, onOpen, onClose}) => {
+export const PeekDrawer = memo(({item, top, height, offsetLeft = 0, serverUrl, stillUrl, onPlay, onOpen, onClose}) => {
 	useEffect(() => {
 		if (!item) return undefined;
 		// A beat later than the OK that opened it, so the key's own handling is done with the card.
@@ -190,17 +192,12 @@ export const PeekDrawer = memo(({item, top, height, offsetLeft = 0, serverUrl, s
 			<div className={css.drawerArt} style={art ? {backgroundImage: `url("${art}")`} : undefined} />
 			<div className={css.drawerShade} />
 			<div className={css.drawerInfo}>
-				{(rowTitle || left) && (
-					<div className={css.drawerKicker}>
-						{rowTitle && <b>{rowTitle}</b>}
-						{left && <span>{left}</span>}
-					</div>
-				)}
-				<TitleArt item={item} serverUrl={serverUrl} maxWidth={800} className={css.drawerTitle} logoClassName={css.drawerLogo} />
+				<TitleArt item={item} serverUrl={serverUrl} maxWidth={800} className={css.drawerTitle} innerClassName={css.drawerTitleInner} logoClassName={css.drawerLogo} />
 				{episode && <div className={css.drawerEpisode}>{episode}</div>}
 				<div className={css.peekFacts}>
 					{facts.map((fact) => <span key={fact} className={css.fact}>{fact}</span>)}
 					{stars && <span className={`${css.fact} ${css.stars}`}>{stars}</span>}
+					{left && <span className={css.fact}>{left}</span>}
 				</div>
 				{item.Overview && <p className={css.drawerOverview}>{item.Overview}</p>}
 				<DrawerContainer className={css.drawerButtons} spotlightId="home-peek-drawer">
@@ -211,10 +208,6 @@ export const PeekDrawer = memo(({item, top, height, offsetLeft = 0, serverUrl, s
 						{$L('Full Page')}
 					</DrawerButton>
 				</DrawerContainer>
-				<div className={css.drawerKeys}>
-					<span><span className={css.kbd}>↑</span>{$L('back to the row')}</span>
-					<span><span className={css.kbd}>↓</span>{$L('next row')}</span>
-				</div>
 			</div>
 		</div>
 	);

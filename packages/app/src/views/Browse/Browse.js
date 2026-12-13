@@ -722,7 +722,6 @@ const Browse = ({
 		}
 	}, [onSelectItem, onSelectLibrary, onSelectGame, onOpenRecordings, onPlayRecording, onBlurItemThemeMusic, onLeaveThemeMusic, rememberFocus, mediaPreview]);
 
-	const rowTitleAt = useCallback((index) => filteredRowsRef.current[index]?.title || '', []);
 	const playPeekItem = useCallback((item) => handleSelectItem(item, true), [handleSelectItem]);
 	const homePeek = useHomePeek({
 		enabled: peekEnabled,
@@ -730,7 +729,6 @@ const Browse = ({
 		browseMode,
 		mainContentRef,
 		contentRowsRef,
-		rowTitleAt,
 		onPlay: playPeekItem,
 		onOpen: handleSelectItem
 	});
@@ -1250,7 +1248,6 @@ const Browse = ({
 						top={homePeek.drawer.top}
 						height={homePeek.drawer.height}
 						offsetLeft={homePeek.drawer.left}
-						rowTitle={homePeek.drawer.rowTitle}
 						stillUrl={homePeek.drawer.stillUrl}
 						serverUrl={getItemServerUrl(homePeek.drawer.item)}
 						onPlay={homePeek.playFromDrawer}

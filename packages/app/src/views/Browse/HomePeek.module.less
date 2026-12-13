@@ -260,22 +260,20 @@
 	color: #fff;
 }
 
-.drawerKicker {
-	font-size: 20px;
-	color: rgba(255, 255, 255, 0.7);
-	margin-bottom: 8px;
-
-	b {
-		color: #fff;
-		margin-right: 12px;
-	}
-}
-
 .drawerTitle {
+	position: relative;
+	height: 140px;
+	margin-bottom: 12px;
 	font-size: 52px;
 	font-weight: 800;
 	line-height: 1.08;
-	margin-bottom: 10px;
+}
+
+.drawerTitleInner {
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 0;
 	overflow: hidden;
 	white-space: nowrap;
 	text-overflow: ellipsis;
@@ -283,9 +281,8 @@
 
 .drawerLogo {
 	display: block;
-	max-width: 560px;
-	max-height: 130px;
-	margin-bottom: 4px;
+	max-width: 460px;
+	max-height: 140px;
 }
 
 .drawerEpisode {
@@ -348,12 +345,3 @@
 	background: #2f3440;
 }
 
-.drawerKeys {
-	margin-top: 14px;
-	font-size: 17px;
-	color: rgba(255, 255, 255, 0.55);
-
-	> span {
-		margin-right: 22px;
-	}
-}
