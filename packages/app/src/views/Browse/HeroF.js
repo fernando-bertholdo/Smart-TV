@@ -13,7 +13,7 @@ import css from './HeroF.module.less';
 
 // The Home F opening: the picture fills the screen and the words sit straight on it, with no
 // panel behind them. One title at a time, its status and one line of facts, two lines of the
-// story and two buttons. Small dots at the left say where the run is, and there are no arrows:
+// story and two buttons. Small dots beside the buttons say where the run is, and there are no arrows:
 // Left and Right walk the buttons and go on to the next slide past the last one.
 
 const PRELOAD_ADJACENT_SLIDES = 1;
@@ -243,14 +243,15 @@ const HeroF = memo(({
 							<InfoIcon />{$L('More info')}
 						</SpottableButton>
 					)}
+					{/* The dots ride on the buttons' line, so the hero ends at the buttons. */}
+					{dots > 1 && (
+						<div className={css.dots}>
+							{Array.from({length: dots}, (_, i) => (
+								<i key={i} className={i === activeDot ? css.dotOn : css.dot} />
+							))}
+						</div>
+					)}
 				</div>
-				{dots > 1 && (
-					<div className={css.dots}>
-						{Array.from({length: dots}, (_, i) => (
-							<i key={i} className={i === activeDot ? css.dotOn : css.dot} />
-						))}
-					</div>
-				)}
 			</div>
 		</div>
 	);

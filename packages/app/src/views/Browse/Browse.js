@@ -253,7 +253,9 @@ const Browse = ({
 	// The peek card and its drawer carry the focused title's name and facts, so the info area over
 	// the rows would only say it twice and push the rows down. With them on, the rows get the screen.
 	const showTopInfoArea = !useModernRows && settings.homeRowOverlay !== false && !peekEnabled;
-	const rowSpacing = homeRowSpacing(settings);
+	// Home F sets its own rhythm: the gap between rows is fixed (48 from one row's caption to the
+	// next title) and the title sits 20 over its cards, so the padding slider stays out of it.
+	const rowSpacing = peekEnabled ? 0 : homeRowSpacing(settings);
 
 	const {
 		isLoading, browseMode, allRowData, featuredItems: loadedFeaturedItems, pendingSections, emptySections,
@@ -1150,7 +1152,7 @@ const Browse = ({
 				<MediaPreviewContext.Provider value={mediaPreview}>
 				<div
 					ref={contentRowsRef}
-					className={`${css.contentRows} ${browseMode === 'rows' ? css.rowsMode : ''} ${rowsClipClass} ${rowPeek && trailerHidesChrome ? css.rowsHidden : ''}`}
+					className={`${css.contentRows} ${browseMode === 'rows' ? css.rowsMode : ''} ${rowsClipClass} ${rowPeek && trailerHidesChrome ? css.rowsHidden : ''} ${peekEnabled ? css.homeFRows : ''}`}
 					style={rowPeek ? {height: rem(rowPeek)} : undefined}
 					data-pointer-rows
 				>
