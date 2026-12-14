@@ -553,7 +553,9 @@ export const getJellyfinDeviceProfile = async (options = {}) => {
 			Container: 'ts',
 			Type: 'Video',
 			AudioCodec: tsAudio,
-			VideoCodec: caps.hevc ? 'hevc,h264' : 'h264',
+			// MPEG-2 (DVD remuxes) plays natively in TS, so a remux that only has to swap
+			// the audio (an external dub, say) copies the video instead of encoding it.
+			VideoCodec: caps.hevc ? 'hevc,h264,mpeg2video' : 'h264,mpeg2video',
 			Context: 'Streaming',
 			Protocol: 'hls',
 			MaxAudioChannels: maxAudioChannels,
