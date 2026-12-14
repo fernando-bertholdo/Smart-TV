@@ -127,7 +127,9 @@ const Sidebar = ({
 	// instead of the whole rail repainting at once. The nav color tints a dark base rather than
 	// standing alone, so even at a low opacity the labels never sit on the busy art behind.
 	const railStyle = useMemo(() => {
-		if (focusStyle) return {background: 'linear-gradient(90deg, rgba(14, 16, 20, 0.98) 0%, rgba(14, 16, 20, 0.94) 70%, rgba(14, 16, 20, 0.6) 100%)'};
+		// The modern rail fades all the way out by its own edge, where the sidebar clips it, and the
+		// scrim behind carries the dark on past it, so the panel melts into the screen with no line.
+		if (focusStyle) return {background: 'linear-gradient(90deg, rgba(14, 16, 20, 0.98) 0%, rgba(14, 16, 20, 0.9) 60%, rgba(14, 16, 20, 0) 100%)'};
 		const overlay = toCssColorWithAlpha(resolveOverlayColor(settings.navbarColor), (settings.navbarOpacity ?? 50) / 100);
 		return {background: `linear-gradient(${overlay}, ${overlay}), rgba(10, 12, 20, 0.96)`};
 	}, [focusStyle, settings.navbarColor, settings.navbarOpacity]);
@@ -159,7 +161,7 @@ const Sidebar = ({
 
 	return (
 		<>
-		<div className={`${css.scrim} ${expanded && !hideForTrailer ? css.scrimShown : ''}`} aria-hidden="true" />
+		<div className={`${css.scrim} ${focusStyle ? css.scrimFocus : ''} ${expanded && !hideForTrailer ? css.scrimShown : ''}`} aria-hidden="true" />
 		<SidebarContainer
 			className={`${css.sidebar} ${focusStyle ? css.focusStyle : ''} ${expanded ? css.expanded : ''} ${hideForTrailer ? css.trailerHidden : ''}`}
 			style={navStyle}
