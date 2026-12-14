@@ -1574,11 +1574,13 @@ const Player = ({item, resume, initialMediaSourceId, initialAudioIndex, initialS
 				let audioNegotiated = false;
 				// A track in a codec the user has the server convert can't be switched to
 				// locally either, and the server only reads the track along with its source.
+				// A sidecar track (a dub in its own file) only plays through a server remux.
 				if (initialAudioIndex == null && autoAudio && !isLiveTV
-					&& (result.playMethod !== playback.PlayMethod.DirectPlay || transcodesAudioCodec(settings, autoAudio.codec))
+					&& (result.playMethod !== playback.PlayMethod.DirectPlay || transcodesAudioCodec(settings, autoAudio.codec) || autoAudio.isExternal)
 					&& autoAudio.index !== result.selectedAudioStreamIndex) {
 					try {
 						playbackInfoOptions.audioStreamIndex = autoAudio.index;
+						if (autoAudio.isExternal) playbackInfoOptions.enableDirectPlay = false;
 						playbackInfoOptions.mediaSourceId = playbackInfoOptions.mediaSourceId || result.mediaSourceId;
 						const renegotiated = await playback.getPlaybackInfo(item.Id, playbackInfoOptions);
 						if (!stillCurrent()) return;
@@ -2750,7 +2752,10 @@ const Player = ({item, resume, initialMediaSourceId, initialAudioIndex, initialS
 
 		try {
 			// AVPlay: try switching audio track natively first
-			if (playMethod !== playback.PlayMethod.Transcode && avplayReadyRef.current) {
+			// Only direct play has every in-band track; a remux carries just the one it was
+			// built around, and a sidecar track is never in the container at all.
+			const switchTarget = (audioStreams || []).find((s) => s.index === index);
+			if (playMethod === playback.PlayMethod.DirectPlay && avplayReadyRef.current && !switchTarget?.isExternal) {
 				// only the opening negotiation checked this before. switching natively to a
 				// track the set cant decode freezes the picture, so reload and let the
 				// server transcode instead

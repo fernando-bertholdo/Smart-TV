@@ -87,4 +87,11 @@ describe('mapJellyfinTrackToTizen', () => {
 		expect(mapJellyfinTrackToTizen(null, null, 'AUDIO', 1)).toBeNull();
 		expect(mapJellyfinTrackToTizen([avplayTrack(0, 'AUDIO')], [{index: 1}], 'AUDIO', 1)).toBe(0);
 	});
+	it('never pairs a sidecar audio file with a container track', () => {
+		const tracks = [avplayTrack(1, 'AUDIO')];
+		const streams = [{...stream(1, 'aac'), isExternal: true}, stream(3, 'ac3')];
+
+		expect(mapJellyfinTrackToTizen(tracks, streams, 'AUDIO', 1)).toBeNull();
+		expect(mapJellyfinTrackToTizen(tracks, streams, 'AUDIO', 3)).toBe(1);
+	});
 });

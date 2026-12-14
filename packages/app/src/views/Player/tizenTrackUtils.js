@@ -14,6 +14,12 @@ export const mapJellyfinTrackToTizen = (avplayTracks, jellyfinStreams, type, jel
 	if (tracks.length === 0) return null;
 
 	let streams = Array.isArray(jellyfinStreams) ? jellyfinStreams : [];
+	// A sidecar track (external file) is never one of the container's own tracks, so it
+	// can't be switched to on the player and must not shift the pairing of the others.
+	if (streams.some((s) => s.isExternal)) {
+		if (streams.some((s) => s.index === jellyfinIndex && s.isExternal)) return null;
+		streams = streams.filter((s) => !s.isExternal);
+	}
 	if (streams.length !== tracks.length) {
 		const hidden = type === 'AUDIO' ? HIDDEN_AUDIO_CODECS : HIDDEN_TEXT_CODECS;
 		const isHidden = (s) => hidden.includes((s.codec || '').toLowerCase());

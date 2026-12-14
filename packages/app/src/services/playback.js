@@ -464,7 +464,10 @@ const extractAudioStreams = (mediaSource) => {
 			sampleRate: s.SampleRate,
 			isDefault: s.IsDefault,
 			isForced: s.IsForced,
-			isAudioDescription: s.IsAudioDescription
+			isAudioDescription: s.IsAudioDescription,
+			// A sidecar file next to the video (a dub in its own .mka). It is not inside the
+			// container, so direct play never has it: only a server remux can play it.
+			isExternal: Boolean(s.IsExternal)
 		}));
 };
 
