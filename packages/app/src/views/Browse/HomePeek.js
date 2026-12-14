@@ -7,12 +7,12 @@ import {getFeaturedBackdropUrl, getImageUrl} from '../../utils/helpers';
 import {getPerfTier} from '../../utils/perfTier';
 import {KEYS} from '../../utils/keys';
 import {loadPeekStills} from '../../services/peekStills';
-import {STILL_EVERY_MS, STILL_FIRST_MS, episodeLine, peekFacts, peekRating as rating, peekTitle, remainingLine} from './homePeekLayout';
+import {STILL_EVERY_MS, STILL_FIRST_MS, episodeLine, peekCaptionLine, peekFacts, peekRating as rating, peekTitle, remainingLine} from './homePeekLayout';
 import css from './HomePeek.module.less';
 
-// The peek layer of the home rows: a card that rests in focus grows into a small card with the
-// title, a short line of facts and a few stills of the title, and OK opens a panel under the row
-// with the rest. Only one of them shows at a time, so a title's name and facts are never on
+// The peek layer of the home rows: a card that rests in focus plays a few stills of the title in
+// its own picture, with the title and a short line of facts under it, and OK opens a panel under
+// the row with the rest. Only one of them shows at a time, so a title's name and facts are never on
 // screen twice. Both are drawn over the rows and never take part in the row layout, so the rows
 // keep their own focus and scrolling, and the TV only composites opacity and transform.
 
@@ -115,36 +115,38 @@ const StillLayers = ({layers, className}) => {
 	);
 };
 
+const fontStyle = (fonts, key) => (fonts && fonts[key] ? {fontSize: fonts[key]} : undefined);
+
+// The focused card's own picture turns into the peek: stills of the title play inside it, with its
+// logo small at the bottom, and its caption becomes the title over one line of facts. It stays
+// where the card is and as tall as the card, so the row never changes height and nothing around it
+// is covered; a poster opens sideways to 16:9 while the cards after it move over.
 export const PeekCard = memo(({api, item, rect, serverUrl, stillsEnabled, onStill}) => {
 	const firstUrl = item ? backdropOf(serverUrl, item, 780) : null;
 	const layers = useStillCycle({api, item, firstUrl, enabled: stillsEnabled && !!rect, onIndex: onStill});
 	if (!item || !rect) return null;
-	const facts = peekFacts(item);
 	const stars = rating(item);
 	const progress = item.UserData?.PlayedPercentage || 0;
-	const episode = episodeLine(item);
+	const line = peekCaptionLine(item);
 	return (
 		<div className={css.peekCard} data-testid="home-peek-card" style={{left: rect.left + 'px', top: rect.top + 'px', width: rect.width + 'px'}} aria-hidden="true">
-			<div className={css.peekArt}>
+			<div className={css.peekArt} style={rect.ring ? {height: rect.height + 'px', boxShadow: `0 0 0 4px ${rect.ring}`} : {height: rect.height + 'px'}}>
 				<StillLayers layers={layers} />
 				<div className={css.peekArtShade} />
-				<TitleArt item={item} serverUrl={serverUrl} maxWidth={500} className={css.peekTitle} logoClassName={css.peekLogo} />
-			</div>
-			<div className={css.peekBody}>
-				<div className={css.peekActions}>
-					<span className={css.peekPlay}><span className={css.playGlyph} /></span>
-					<span className={css.peekSpacer} />
-					<span className={css.peekHint}><span className={css.kbd}>OK</span>{$L('more info')}</span>
-				</div>
-				{episode && <div className={css.peekEpisode}>{episode}</div>}
-				<div className={css.peekFacts}>
-					{facts.map((fact) => <span key={fact} className={css.fact}>{fact}</span>)}
-					{stars && <span className={`${css.fact} ${css.stars}`}>{stars}</span>}
-				</div>
+				<TitleArt item={item} serverUrl={serverUrl} maxWidth={400} className={css.peekTitle} logoClassName={css.peekLogo} />
 				{progress > 0 && (
 					<div className={css.progress}><i style={{width: Math.min(100, progress) + '%'}} /></div>
 				)}
 			</div>
+			{rect.captionTop != null && (
+				<div className={css.peekCaption} style={{top: rect.captionTop + 'px'}}>
+					<div className={css.peekCaptionTitle} style={fontStyle(rect.captionFonts, 'title')}>{peekTitle(item)}</div>
+					<div className={css.peekCaptionLine} style={fontStyle(rect.captionFonts, 'line')}>
+						{line}
+						{stars && <span className={css.stars}>{line ? ' · ' : ''}{stars}</span>}
+					</div>
+				</div>
+			)}
 		</div>
 	);
 });

@@ -51,25 +51,32 @@ export const remainingLine = (item) => {
 	return left ? $L('{time} left').replace('{time}', left) : '';
 };
 
+// The line under the title of a peeked card: year, runtime, one genre and the rating, or the
+// episode for an episode, kept to one line so the row never changes height.
+export const peekCaptionLine = (item) => {
+	if (item.Type === 'Episode') return episodeLine(item);
+	const parts = peekFacts(item).slice(0, 2);
+	if (Array.isArray(item.Genres) && item.Genres.length) parts.push(item.Genres[0]);
+	return parts.join(' · ');
+};
+
 // Design sizes, in 1920 wide pixels, that rootScale turns into screen pixels.
-const CARD_W = 560;
-const CARD_BODY_H = 170;
-const EDGE = 40;
 const DRAWER_H = 470;
 const DRAWER_MIN_H = 300;
 const DRAWER_OVERLAP = 24;
 
-// Where the peek card sits: centred on the focused card, kept inside the home area.
-// minLeft is the closest it may come to the left edge of the area.
-export const peekCardRect = (cardRect, areaRect, scale = 1, minLeft = EDGE * scale / 2) => {
-	const width = CARD_W * scale;
-	const height = width * 9 / 16 + CARD_BODY_H * scale;
-	const edge = EDGE * scale;
-	let left = cardRect.left - areaRect.left + (cardRect.width - width) / 2;
-	let top = cardRect.top - areaRect.top + (cardRect.height - height) / 2;
-	left = Math.max(minLeft, Math.min(areaRect.width - width - edge, left));
-	top = Math.max(edge / 4, Math.min(areaRect.height - height - edge / 2, top));
-	return {left: Math.round(left), top: Math.round(top), width: Math.round(width)};
+// Where the peek sits: right on the focused card's picture, at the same height, so nothing around
+// it is covered. A landscape picture keeps its width; a poster opens sideways to 16:9, and shift is
+// how far the cards after it move over to make room.
+export const peekArtRect = (artRect, areaRect) => {
+	const width = artRect.width >= artRect.height ? artRect.width : artRect.height * 16 / 9;
+	return {
+		left: Math.round(artRect.left - areaRect.left),
+		top: Math.round(artRect.top - areaRect.top),
+		width: Math.round(width),
+		height: Math.round(artRect.height),
+		shift: Math.round(width - artRect.width)
+	};
 };
 
 // Where the drawer sits: from just under the row down to the bottom of the home area. A row low on

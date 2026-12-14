@@ -361,7 +361,7 @@ const MediaCard = ({item, serverUrl, cardType = 'portrait', rowImageType = 'post
 				)}
 			</div>
 
-			{showInfo && <div className={css.info}>
+			{showInfo && <div className={css.info} data-card-info>
 				{isBanner ? (
 					line(css.title, [displayTitle, episodeInfo || musicInfo || item.Subtitle].filter(Boolean).join('  \u2022  '))
 				) : episodeInfo ? (

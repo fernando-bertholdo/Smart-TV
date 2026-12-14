@@ -1,7 +1,7 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 import Spotlight from '@enact/spotlight';
 import {rootScale} from '../../utils/rootScale';
-import {canPeek, drawerPlacement, peekCardRect, peekDwellMs, rowsPushFor} from './homePeekLayout';
+import {canPeek, drawerPlacement, peekArtRect, peekDwellMs, rowsPushFor} from './homePeekLayout';
 
 const PUSH_MS = 220;
 
@@ -9,6 +9,16 @@ const setPush = (node, shift) => {
 	const transform = shift ? `translateY(${shift}px)` : '';
 	node.style.webkitTransition = `-webkit-transform ${PUSH_MS}ms ease-out`;
 	node.style.transition = `transform ${PUSH_MS}ms ease-out`;
+	node.style.webkitTransform = transform;
+	node.style.transform = transform;
+};
+
+const SLIDE_MS = 200;
+
+const setSlide = (node, shift) => {
+	const transform = shift ? `translate3d(${shift}px, 0, 0)` : '';
+	node.style.webkitTransition = `-webkit-transform ${SLIDE_MS}ms ease-out`;
+	node.style.transition = `transform ${SLIDE_MS}ms ease-out`;
 	node.style.webkitTransform = transform;
 	node.style.transform = transform;
 };
@@ -53,10 +63,43 @@ const useHomePeek = ({enabled, isVisible, browseMode, mainContentRef, contentRow
 		below.forEach((node) => setPush(node, shift));
 	}, [contentRowsRef]);
 
+	// While a card peeks, its own caption hides under the peek's and, for a poster that opened to
+	// 16:9, the cards after it slide over by the difference. Both go back when the peek goes.
+	const openedRef = useRef({caption: null, nodes: [], timer: null});
+
+	const restoreCard = useCallback(() => {
+		const opened = openedRef.current;
+		if (opened.caption) opened.caption.style.visibility = '';
+		opened.caption = null;
+		if (!opened.nodes.length) return;
+		const nodes = opened.nodes;
+		opened.nodes = [];
+		nodes.forEach((node) => setSlide(node, 0));
+		clearTimeout(opened.timer);
+		opened.timer = setTimeout(() => nodes.forEach((node) => {
+			if (openedRef.current.nodes.indexOf(node) >= 0) return;
+			node.style.webkitTransition = '';
+			node.style.transition = '';
+		}), SLIDE_MS + 40);
+	}, []);
+
+	const openCard = useCallback((cardEl, rowEl, shift) => {
+		const caption = cardEl.querySelector('[data-card-info]');
+		if (caption) caption.style.visibility = 'hidden';
+		openedRef.current.caption = caption;
+		if (!shift || !rowEl) return;
+		const cards = Array.prototype.slice.call(rowEl.querySelectorAll('[data-media-card]'));
+		const after = cards.slice(cards.indexOf(cardEl) + 1);
+		clearTimeout(openedRef.current.timer);
+		openedRef.current.nodes = after;
+		after.forEach((node) => setSlide(node, shift));
+	}, []);
+
 	const clearPeek = useCallback(() => {
 		clearTimeout(timerRef.current);
+		restoreCard();
 		setPeek((current) => (current ? null : current));
-	}, []);
+	}, [restoreCard]);
 
 	// Any focus move drops the card at once and starts the wait for the next one.
 	const onFocusItem = useCallback((item) => {
@@ -74,16 +117,23 @@ const useHomePeek = ({enabled, isVisible, browseMode, mainContentRef, contentRow
 			const rows = contentRowsRef.current;
 			if (!area || !rows || !cardEl || document.activeElement !== cardEl || !rows.contains(cardEl)) return;
 			stillRef.current = null;
-			// Kept to the right of where the row's title starts, so it never covers the side bar.
 			const areaRect = area.getBoundingClientRect();
-			const rowEl = cardEl.closest ? cardEl.closest('[data-row-index]') : null;
-			const titleEl = rowEl && rowEl.querySelector('h2');
-			const startX = titleEl ? titleEl.getBoundingClientRect().left : areaRect.left;
-			const bounds = {left: startX, top: areaRect.top, width: areaRect.right - startX, height: areaRect.height};
-			const rect = peekCardRect(cardEl.getBoundingClientRect(), bounds, rootScale(), 0);
-			setPeek({item, rect: {...rect, left: rect.left + startX - areaRect.left}});
+			const artEl = cardEl.querySelector('[data-card-art]') || cardEl;
+			const artRect = artEl.getBoundingClientRect();
+			const rect = peekArtRect(artRect, areaRect);
+			const captionEl = cardEl.querySelector('[data-card-info]');
+			const captionTop = captionEl ? Math.round(captionEl.getBoundingClientRect().top - artRect.top) : null;
+			// The peek's caption takes the card caption's own type sizes, whatever the theme set.
+			const lines = captionEl ? captionEl.children : [];
+			const fontOf = (node) => (node ? window.getComputedStyle(node).fontSize : null);
+			const captionFonts = {title: fontOf(lines[0]), line: fontOf(lines[1])};
+			// And the ring keeps the focus colour the card itself shows.
+			const framed = artEl.querySelector('img') || artEl.firstElementChild;
+			const ring = framed ? window.getComputedStyle(framed).borderTopColor : null;
+			openCard(cardEl, cardEl.closest ? cardEl.closest('[data-row-index]') : null, rect.shift);
+			setPeek({item, rect: {...rect, captionTop, captionFonts, ring}});
 		}, peekDwellMs());
-	}, [enabled, clearPeek, mainContentRef, contentRowsRef, releaseRows]);
+	}, [enabled, clearPeek, mainContentRef, contentRowsRef, releaseRows, openCard]);
 
 	const closeDrawer = useCallback((direction) => {
 		const current = drawerRef.current;
@@ -159,6 +209,7 @@ const useHomePeek = ({enabled, isVisible, browseMode, mainContentRef, contentRow
 	useEffect(() => () => {
 		clearTimeout(timerRef.current);
 		clearTimeout(pushedRef.current.timer);
+		clearTimeout(openedRef.current.timer);
 	}, []);
 
 	return {peek, drawer, onFocusItem, trySelect, handleBack, closeDrawer, onStill, playFromDrawer, openFromDrawer};

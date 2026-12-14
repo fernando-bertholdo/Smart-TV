@@ -1,4 +1,4 @@
-import {canPeek, drawerPlacement, peekCardRect, peekFacts, remainingLine, rowsPushFor} from './homePeekLayout';
+import {canPeek, drawerPlacement, peekArtRect, peekCaptionLine, peekFacts, remainingLine, rowsPushFor} from './homePeekLayout';
 
 const TICKS_PER_MINUTE = 60 * 10000000;
 
@@ -28,12 +28,18 @@ describe('HomePeek', () => {
 describe('useHomePeek placement', () => {
 	const area = {left: 0, top: 0, width: 1920, height: 1080};
 
-	test('the card centres on the focused card and stays inside the screen', () => {
-		const middle = peekCardRect({left: 800, top: 500, width: 200, height: 300}, area);
-		expect(middle).toEqual({left: 620, top: 408, width: 560});
-		const corner = peekCardRect({left: 0, top: 1000, width: 200, height: 300}, area);
-		expect(corner.left).toBe(20);
-		expect(corner.top + 315 + 170).toBeLessThanOrEqual(1080);
+	test('the peek sits on the picture: a landscape card keeps its size, a poster opens to 16:9', () => {
+		expect(peekArtRect({left: 300, top: 500, width: 384, height: 216}, {left: 100, top: 50}))
+			.toEqual({left: 200, top: 450, width: 384, height: 216, shift: 0});
+		expect(peekArtRect({left: 300, top: 500, width: 240, height: 360}, area))
+			.toEqual({left: 300, top: 500, width: 640, height: 360, shift: 400});
+	});
+
+	test('the caption line is year, runtime, one genre; an episode shows itself', () => {
+		const TICKS = 60 * 10000000;
+		expect(peekCaptionLine({Type: 'Movie', ProductionYear: 1997, RunTimeTicks: 125 * TICKS, Genres: ['Ficção científica', 'Ação']}))
+			.toBe('1997 · 2h 5m · Ficção científica');
+		expect(peekCaptionLine({Type: 'Episode', ParentIndexNumber: 4, IndexNumber: 28, Name: 'O Alvorecer'})).toBe('T4:E28 O Alvorecer');
 	});
 
 	test('the drawer opens under the row, above a row that sits low, or over the bottom', () => {
@@ -41,10 +47,6 @@ describe('useHomePeek placement', () => {
 		expect(drawerPlacement({top: 400, bottom: 800}, area)).toEqual({top: 776, height: 304, below: true});
 		expect(drawerPlacement({top: 518, bottom: 1003}, area)).toEqual({top: 72, height: 470});
 		expect(drawerPlacement({top: 200, bottom: 1000}, area)).toEqual({top: 610, height: 470});
-	});
-
-	test('sizes follow the UI scale', () => {
-		expect(peekCardRect({left: 800, top: 500, width: 200, height: 300}, area, 0.5).width).toBe(280);
 	});
 
 	test('the rows under the drawer slide just past its bottom edge', () => {
