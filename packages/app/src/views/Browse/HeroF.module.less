@@ -56,6 +56,12 @@
 .text {
 	-webkit-animation: heroFadeIn 0.35s ease both;
 	animation: heroFadeIn 0.35s ease both;
+
+	// Perf-low TVs promote an animated block to a layer of its own over the picture: no fade there.
+	:global(.perf-low) & {
+		-webkit-animation: none;
+		animation: none;
+	}
 }
 
 .kick {

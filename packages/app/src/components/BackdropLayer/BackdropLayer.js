@@ -16,7 +16,7 @@ const clampBlur = (amount) => {
 
 const FADE_CLASS = {corner: css.cornerFadeDown, top: css.topFade};
 
-const BackdropLayer = memo(({targetUrl: requestedUrl, blurAmount, overlayOpacity, placement, fadeMs}) => {
+const BackdropLayer = memo(({targetUrl: requestedUrl, blurAmount, overlayOpacity, placement, fadeMs, covered}) => {
 	const blurredUrl = serverBlurredUrl(requestedUrl, blurAmount);
 	const targetUrl = blurredUrl || requestedUrl;
 	const layerARef = useRef(null);
@@ -98,7 +98,9 @@ const BackdropLayer = memo(({targetUrl: requestedUrl, blurAmount, overlayOpacity
 	const overlayStyle = typeof overlayOpacity === 'number' ? {opacity: overlayOpacity} : undefined;
 
 	return (
-		<div className={css.globalBackdrop}>
+		// Fork: a screen that covers the whole backdrop (the Home F hero) has it skip painting, so the
+		// TV doesn't keep its full-screen layers under the picture that hides them.
+		<div className={css.globalBackdrop} style={covered ? {visibility: 'hidden'} : undefined}>
 			{/* The frames stay mounted either way, so the layers keep the picture they hold */}
 			<div className={placement === 'corner' ? css.cornerFadeLeft : css.fill}>
 				<div className={FADE_CLASS[placement] || css.fill}>

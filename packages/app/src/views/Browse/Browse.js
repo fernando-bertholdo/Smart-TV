@@ -1029,6 +1029,7 @@ const Browse = ({
 					targetUrl={targetBackdropUrl}
 					blurAmount={settings.backdropBlurHome}
 					placement={heroFOn ? 'top' : homeBackdropStyle(settings)}
+					covered={heroFOn && browseMode === 'featured' && !heroGhost}
 				/>
 
 				{featuredItems.length > 0 && showFeaturedBar !== false && (
