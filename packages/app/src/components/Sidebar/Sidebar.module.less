@@ -76,6 +76,12 @@
 	will-change: opacity;
 }
 
+// With the modern rail the scrim starts in the rail's own color and thins out well past it, so the
+// rail's fade and the scrim's add up to one smooth falloff instead of a panel with an edge.
+.scrimFocus {
+	background: linear-gradient(to right, rgba(14, 16, 20, 0.7) 0px, rgba(14, 16, 20, 0.66) 200px, rgba(14, 16, 20, 0.55) 280px, rgba(14, 16, 20, 0.32) 440px, rgba(14, 16, 20, 0.12) 640px, rgba(14, 16, 20, 0) 100%);
+}
+
 .scrimShown {
 	opacity: 1;
 	transition: opacity @rail-open;
