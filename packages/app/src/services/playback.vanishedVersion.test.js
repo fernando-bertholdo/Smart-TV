@@ -84,6 +84,16 @@ describe('reopening a version the server replaced while it played', () => {
 		expect(['ep-1', 'other']).toContain(result.mediaSourceId);
 	});
 
+	test('an item that came without its versions uses the one the session is playing', async () => {
+		const bare = {Id: 'ep-1', Type: 'Episode'};
+		replacedOnServer([named('ep-1', 'Primary 1080p', 100), named('old-web', 'WEB-DL 1080p AAC', 200)]);
+		const first = await playback.getPlaybackInfo('ep-1', {item: bare, mediaSourceId: 'old-web'});
+		expect(first.mediaSourceId).toBe('old-web');
+		replacedOnServer([named('ep-1', 'Primary 1080p', 100), named('new-web', 'WEB-DL 1080p AAC', 200)]);
+		const reopened = await playback.getPlaybackInfo('ep-1', {item: bare, mediaSourceId: 'old-web', startPositionTicks: 9e9});
+		expect(reopened.mediaSourceId).toBe('new-web');
+	});
+
 	test('a failure for a version the server still lists is not retried', async () => {
 		api.getPlaybackInfo.mockImplementation(async (id, body) => (
 			body.MediaSourceId ? {ErrorCode: 'NoCompatibleStream', MediaSources: []} : {PlaySessionId: 's', MediaSources: episode.MediaSources}

@@ -19,9 +19,12 @@ export const findSameVersion = (previous, sources) => {
 };
 
 // Whether a PlaybackInfo pinned to this id may ask again with no id because the version itself may
-// have been replaced. The item listed the id among several versions; a lone version is the
-// placeholder rule's to handle.
-export const mayHaveVanished = (item, mediaSourceId) => {
+// have been replaced. Either the item listed the id among several versions, or the item came without
+// its versions (a next episode or a remote PlayNow) and the id is the one the current session is
+// playing. A lone listed version is the placeholder rule's to handle.
+export const mayHaveVanished = (item, mediaSourceId, sessionSource) => {
+	if (!mediaSourceId) return false;
 	const ids = (item?.MediaSources || []).map((source) => source.Id);
-	return Boolean(mediaSourceId) && ids.length > 1 && ids.indexOf(mediaSourceId) !== -1;
+	if (ids.length) return ids.length > 1 && ids.indexOf(mediaSourceId) !== -1;
+	return sessionSource?.Id === mediaSourceId;
 };
