@@ -118,6 +118,8 @@ const CANVAS_WAIT_STEP_MS = 50;
 const PLAYBACK_SETTLE_MS = 2000;
 // How long a resume gets to start moving after an error was swallowed in pause.
 const RESUME_CHECK_MS = 5000;
+// How far from the end a stream may report completion before that counts as its source failing (2 min).
+const PREMATURE_END_TICKS = 120 * 10000000;
 const LIVE_RANGE_READ_MS = 2000;
 
 const getRootFontSizePx = () => {
@@ -346,6 +348,9 @@ const Player = ({item, resume, initialMediaSourceId, initialAudioIndex, initialS
 	const rootFontSizePxRef = useRef(null);
 	const prevInlineRootFontSizeRef = useRef('');
 	const isPausedRef = useRef(false);
+	// Where a stream that dies should reopen: the last spot that played, or the one a seek was headed for. AVPlay
+	// reads 0 once its source fails, so the polled position alone would start the episode over.
+	const recoveryTicksRef = useRef(0);
 	// a fatal error can arrive while parked in pause and must resurface on resume
 	const pausedErrorRef = useRef(null);
 	const deferredResumeSeekRef = useRef(null);
@@ -550,6 +555,7 @@ const Player = ({item, resume, initialMediaSourceId, initialAudioIndex, initialS
 		// whole player, which is what makes that panel drag. The first tick after it closes catches up.
 		if (!episodesOpenRef.current) setCurrentTime(time);
 		positionRef.current = ticks;
+		if (ms > 0 && state === 'PLAYING') recoveryTicksRef.current = ticks;
 
 		// A corrective skip is judged on every reading rather than only at the
 		// drift check, so it is seen landing without waiting for the next one.
@@ -1040,6 +1046,8 @@ const Player = ({item, resume, initialMediaSourceId, initialAudioIndex, initialS
 		if (result.playMethod) setPlayMethod(result.playMethod);
 		setIsHdrContent(isHdrOutput(result.mediaSource, result.playMethod === playback.PlayMethod.Transcode));
 		if (result.playSessionId) playSessionRef.current = result.playSessionId;
+		// A version the server replaced comes back under a new id, which later reloads and subtitle loads must use.
+		if (result.mediaSourceId) setMediaSourceId(result.mediaSourceId);
 		// A replan can be another version, or know a runtime the first plan didn't, so it sets the title's length as
 		// loadMedia does before the new stream prepares.
 		if (result.runTimeTicks !== undefined) {
@@ -1532,6 +1540,7 @@ const Player = ({item, resume, initialMediaSourceId, initialAudioIndex, initialS
 
 				applyPlaybackResult(result);
 				positionRef.current = startPosition;
+				recoveryTicksRef.current = startPosition || 0;
 
 				// Chapters are an Item property, not MediaSource - result.chapters may be empty.
 				// Fetched off the critical path, they only feed the chapter picker
@@ -2209,6 +2218,17 @@ const Player = ({item, resume, initialMediaSourceId, initialAudioIndex, initialS
 			return;
 		}
 
+		// A stream whose source died can report completion minutes before the end, like a seek into a version
+		// the server just replaced. That is a failure to recover, not the end of the episode to move past.
+		const endTicks = titleRunTimeRef.current || runTimeRef.current;
+		const reachedTicks = Math.max(positionRef.current, recoveryTicksRef.current);
+		if (!audioPlaylist && !slideshow && endTicks > PREMATURE_END_TICKS * 2 && reachedTicks < endTicks - PREMATURE_END_TICKS) {
+			console.warn('[Player] Stream ended at ' + Math.round(reachedTicks / 1e7) + ' s of ' + Math.round(endTicks / 1e7) +
+				' s, treating it as a failure');
+			handleErrorCallbackRef.current?.();
+			return;
+		}
+
 		stopTimeUpdatePolling();
 		const generation = loadGenerationRef.current;
 		await playback.reportStop(positionRef.current);
@@ -2301,6 +2321,8 @@ const Player = ({item, resume, initialMediaSourceId, initialAudioIndex, initialS
 		if (hasPlayedRef.current && !hasReopenedRef.current && playMethod !== playback.PlayMethod.Transcode) {
 			hasReopenedRef.current = true;
 			console.warn('[Player] Playback died after running, reopening the same stream');
+			// A source that fails mid-seek leaves AVPlay at 0, so the reopen goes back to where the viewer was.
+			if (recoveryTicksRef.current > positionRef.current) positionRef.current = recoveryTicksRef.current;
 			if (await reloadPlaybackRef.current?.() !== false) return;
 		}
 
@@ -2516,6 +2538,7 @@ const Player = ({item, resume, initialMediaSourceId, initialAudioIndex, initialS
 
 	// AVPlay keeps reporting the old spot until a seek lands, so skip prompts are held until it has.
 	const seekAsViewer = useCallback((ms) => {
+		recoveryTicksRef.current = Math.floor(ms * 10000);
 		const seek = avplaySeek(ms);
 		suppressSeekPrompts(seek);
 		return seek;

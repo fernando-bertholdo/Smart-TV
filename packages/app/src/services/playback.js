@@ -12,6 +12,7 @@ import {getVolumeState, lastVolumeState} from './systemVolume';
 import {loadShellBridge} from './shellBridge';
 import {linkBitrate} from './linkBitrate';
 import {canRetryWithoutMediaSourceId, isStreamlessStaticSource, isUnprobedPlaceholder, probedSources} from '../utils/placeholderSource';
+import {findSameVersion, mayHaveVanished} from '../utils/vanishedSource';
 import {withPlexToken} from '../utils/plexUrls';
 import {parseSubtitleText} from '../utils/subtitleText';
 import {corsFreeFetch} from './secureFetch';
@@ -717,9 +718,25 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 	try {
 		playbackInfo = await askPlaybackInfo(mediaSourceId);
 	} catch (err) {
-		if (!canRetryWithoutMediaSourceId(options.item, mediaSourceId)) throw err;
-		mediaSourceId = undefined;
-		playbackInfo = await askPlaybackInfo();
+		if (mayHaveVanished(options.item, mediaSourceId)) {
+			// The version was replaced on the server while it played: ask for the item's versions as they are now and
+			// keep the same release under its new id, or let the device's own pick choose when it's gone.
+			const previous = options.item.MediaSources.find((source) => source.Id === mediaSourceId) ||
+				(currentSession?.mediaSourceId === mediaSourceId ? currentSession.mediaSource : null);
+			// When asking again fails too, the first failure is the one to report.
+			playbackInfo = await askPlaybackInfo().catch(() => { throw err; });
+			// Still listed means the first answer failed for another reason, which goes on as before.
+			if (playbackInfo.MediaSources.some((source) => source.Id === mediaSourceId)) throw err;
+			const same = findSameVersion(previous, playbackInfo.MediaSources);
+			console.warn('[playback] Version ' + mediaSourceId + ' is gone from the server, ' +
+				(same ? 'reopening the same release as ' + same.Id : 'picking again among the current versions'));
+			mediaSourceId = same ? same.Id : undefined;
+			options = {...options, item: {...options.item, MediaSources: playbackInfo.MediaSources}};
+		} else {
+			if (!canRetryWithoutMediaSourceId(options.item, mediaSourceId)) throw err;
+			mediaSourceId = undefined;
+			playbackInfo = await askPlaybackInfo();
+		}
 	}
 
 	// The same placeholder reached through an item that came without its sources. One with several
