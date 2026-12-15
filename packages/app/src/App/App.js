@@ -473,7 +473,7 @@ const AppContent = (props) => {
 	// Until the server has said whether the account has a PIN, nothing behind the gate shows.
 	const isPinChecking = pinPending && !isPinGateActive && pinChecked !== pinSession;
 	const [pinKeyboardOpen, setPinKeyboardOpen] = useState(false);
-	const screensaverTimeout = Number(settings.screensaverTimeout || 90);
+	const screensaverTimeout = Number(settings.screensaverTimeout || 300);
 	const mediaPlaying = Boolean(playingItem) && !isPlayerPaused && (panelIndex === PANELS.PLAYER || backgroundMusic);
 	// Music and audiobooks keep the screensaver away while they play, on Now Playing or behind the
 	// other screens, unless the viewer lets it start over them.

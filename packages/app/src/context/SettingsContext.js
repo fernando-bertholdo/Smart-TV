@@ -387,6 +387,8 @@ export const SYNCABLE_KEYS = [
 	'calendarImageType', 'calendarSpoilerSafe', 'calendarSelectAction', 'calendarRequestButton', 'calendarRowSeeAll',
 	'showNextAirDate',
 	'showServerMessagesButton',
+	// Fork: the idle delay rides the profile too, so one change reaches every TV.
+	'screensaverTimeout',
 	'screensaverMode', 'screensaverClockMode',
 	'screensaverBackdrop', 'screensaverComponent', 'screensaverMovement',
 	'screensaverPosition', 'screensaverSize', 'screensaverContentType',

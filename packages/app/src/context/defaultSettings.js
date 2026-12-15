@@ -276,7 +276,7 @@ export const defaultSettings = {
 	navbarAlwaysExpanded: false,
 	oledMode: 'off',
 	screensaverEnabled: true,
-	screensaverTimeout: 90,
+	screensaverTimeout: 300,
 	screensaverDimmingLevel: 50,
 	screensaverDuringAudio: false,
 	// Minutes, or 0 for never.
