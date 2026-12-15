@@ -83,6 +83,19 @@ describe('searchSeerrTolerant', () => {
 		const res = await searchSeerrTolerant(fakeSearch, 'devorador estrlas');
 		expect(res.results.map((r) => r.id)).toEqual([1]);
 	});
+	test('other titles TMDB found for a slip do not stop the retry', async () => {
+		const noisy = async (query) => (query === 'um contratenpo'
+			? {page: 1, totalResults: 1, results: [{id: 9, mediaType: 'movie', title: 'Tenpo Ichiban'}]}
+			: fakeSearch(query));
+		const res = await searchSeerrTolerant(noisy, 'um contratenpo');
+		expect(res.results.map((r) => r.id)).toEqual([411088, 3, 9]);
+	});
+	test('a person found by name is answer enough', async () => {
+		calls = 0;
+		const people = async () => { calls++; return {results: [{id: 7, mediaType: 'person', name: 'Ricardo Darin'}]}; };
+		await searchSeerrTolerant(people, 'ricardo darin');
+		expect(calls).toBe(1);
+	});
 	test('nothing close stays empty', async () => {
 		const res = await searchSeerrTolerant(fakeSearch, 'xyzzy plugh');
 		expect(res.results).toEqual([]);
