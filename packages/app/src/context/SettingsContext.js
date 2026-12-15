@@ -387,8 +387,6 @@ export const SYNCABLE_KEYS = [
 	'calendarImageType', 'calendarSpoilerSafe', 'calendarSelectAction', 'calendarRequestButton', 'calendarRowSeeAll',
 	'showNextAirDate',
 	'showServerMessagesButton',
-	// Fork: the idle delay rides the profile too, so one change reaches every TV.
-	'screensaverTimeout',
 	'screensaverMode', 'screensaverClockMode',
 	'screensaverBackdrop', 'screensaverComponent', 'screensaverMovement',
 	'screensaverPosition', 'screensaverSize', 'screensaverContentType',
@@ -715,6 +713,16 @@ export function SettingsProvider({children}) {
 					(key) => Object.prototype.hasOwnProperty.call(stored, key)
 				));
 				let migrated = false;
+				// Fork: the screensaver waited 90 s by default, which came up too soon. A set that
+				// still holds that old default moves to 5 minutes once; any other choice stays.
+				if (stored.screensaverTimeout === 90 && !stored.screensaverTimeout5min) {
+					stored.screensaverTimeout = 300;
+					stored.screensaverTimeout5min = true;
+					migrated = true;
+				} else if (!stored.screensaverTimeout5min) {
+					stored.screensaverTimeout5min = true;
+					migrated = true;
+				}
 				const hasExplicitHomeRowsStyle = Object.prototype.hasOwnProperty.call(stored, 'homeRowsStyle');
 				const mergedHomeRows = mergeHomeRows(stored.homeRows, {
 					seasonal: stored.seasonalRowEnabled === true,
