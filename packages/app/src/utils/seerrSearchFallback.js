@@ -88,18 +88,24 @@ export const fallbackQueries = (text) => {
 	return out;
 };
 
-// Runs the search, and only when it finds nothing to show, the looser queries one at a time.
+// Runs the search, and when nothing it found looks like what was typed (empty, or only other titles
+// that TMDB matched some other way, as for "um contratenpo"), the looser queries one at a time.
+// The close titles they find go first, ahead of whatever the first answer had.
 // isStale stops the retries once a newer search has started.
 export const searchSeerrTolerant = async (search, text, isStale = () => false) => {
 	const first = await search(text);
-	const found = (first?.results || []).filter((r) => r.mediaType !== 'person');
-	if (found.length > 0) return first;
+	const firstResults = first?.results || [];
+	if (firstResults.some((r) => resultLooksLike(r, text))) return first;
 	for (const query of fallbackQueries(text)) {
 		if (isStale()) return first;
 		// eslint-disable-next-line no-await-in-loop
 		const res = await search(query).catch(() => null);
 		const close = (res?.results || []).filter((r) => r.mediaType !== 'person' && resultLooksLike(r, text));
-		if (close.length > 0) return {...res, results: close, totalResults: close.length, fallbackQuery: query};
+		if (close.length > 0) {
+			const ids = new Set(close.map((r) => `${r.mediaType}:${r.id}`));
+			const results = [...close, ...firstResults.filter((r) => !ids.has(`${r.mediaType}:${r.id}`))];
+			return {...(first || {}), results, totalResults: results.length, fallbackQuery: query};
+		}
 	}
 	return first;
 };
