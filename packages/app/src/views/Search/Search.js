@@ -37,6 +37,7 @@ import {
 	rankSeerrResults,
 	topResults
 } from '../../utils/searchRanking';
+import {searchSeerrTolerant} from '../../utils/seerrSearchFallback';
 import {episodeLine} from '../../utils/liveTvGuide';
 import SpottableInput from '../../components/SpottableInput/SpottableInput';
 import {closeTvKeyboard} from '../../components/TVKeyboard/keyboardBus';
@@ -325,7 +326,7 @@ const Search = ({onSelectItem, onSelectSeerrItem, onSelectPerson, onSelectGame, 
 			// Gated at the fetch rather than at the render, since the tab list and every tab index
 			// are worked out from whether there are any results.
 			if (seerrEnabled && seerrApi && !isStudioQuery && !isKidsMode(settings)) {
-				seerrApi.search(searchText).then((res) => {
+				searchSeerrTolerant(seerrApi.search, searchText, () => requestId !== requestIdRef.current).then((res) => {
 					if (requestId !== requestIdRef.current) return;
 					const filtered = rankSeerrResults((res.results || []).filter((r) => r.mediaType !== 'person'), queryIntent).slice(0, SEERR_CAP);
 					setSeerrResults(filtered);
