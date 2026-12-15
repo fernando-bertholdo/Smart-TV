@@ -8,6 +8,7 @@
 /* eslint-disable no-var */
 
 import {applyPerfTier} from './utils/perfTier';
+import {installFixedZoneDate} from './utils/fixedZoneDate';
 import {isVega, isXbox} from './platform';
 import {installGamepadKeys} from '@moonfin/platform-xbox/keys';
 import {installMissingFileAnswer} from '@moonfin/platform-xbox/packageFiles';
@@ -160,3 +161,12 @@ if (typeof window !== 'undefined' && isXbox()) {
 	installGamepadKeys();
 	installMissingFileAnswer();
 }
+
+// TVs with zone data from before Brazil (and a few others) dropped daylight saving time
+// read every local time an hour fast in summer. Fix Date itself so every screen agrees.
+try {
+	installFixedZoneDate();
+} catch (e) {
+	// Leave the native Date in place.
+}
+

@@ -1,17 +1,6 @@
 import {uiLocale} from './uiLocale';
 
-// Zones that dropped daylight saving time, by their fixed offset in getTimezoneOffset's
-// minutes. A TV whose zone data predates the change still moves its clock an hour each
-// summer: Brazil stopped in 2019, but a 2018 Tizen set still runs São Paulo an hour fast
-// from November to February.
-const NO_DST_ZONES = {
-	'America/Sao_Paulo': 180, 'Brazil/East': 180, 'America/Araguaina': 180, 'America/Bahia': 180,
-	'America/Belem': 180, 'America/Fortaleza': 180, 'America/Maceio': 180, 'America/Recife': 180,
-	'America/Santarem': 180, 'America/Campo_Grande': 240, 'America/Cuiaba': 240, 'America/Manaus': 240,
-	'America/Porto_Velho': 240, 'America/Boa_Vista': 240, 'America/Rio_Branco': 300, 'America/Noronha': 120,
-	'America/Mexico_City': 360, 'America/Monterrey': 360, 'America/Merida': 360, 'America/Mazatlan': 420,
-	'Europe/Istanbul': -180, 'Asia/Istanbul': -180
-};
+import {NO_DST_ZONES} from './fixedZoneDate';
 
 const deviceZone = () => {
 	try {
