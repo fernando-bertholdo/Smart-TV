@@ -30,7 +30,7 @@ const SeerrDialogs = ({seerr, item}) => {
 					isContinuing={seerr.isContinuing}
 					activeRequests={seerr.activeRequests}
 					quota={isTv ? seerr.quota?.tv : seerr.quota?.movie}
-					canRequestAdvanced={seerr.hasAdvanced}
+					canRequestAdvanced={false /* fork: advanced options hidden, they have no effect here */}
 					servers={seerr.servers}
 					onSubmit={seerr.handleSubmitRequest}
 					onClose={seerr.handleCloseRequestDialog}
