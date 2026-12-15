@@ -3808,6 +3808,18 @@ const Player = ({item, resume, initialMediaSourceId, initialAudioIndex, initialS
 				return;
 			}
 
+			// Up from the seek bar, the top of the controls, puts them away while the video plays,
+			// instead of waiting for them to hide on their own. A pending jump lands first. While
+			// paused Up keeps wrapping to the buttons, so the controls stay for the next choice.
+			if (controlsVisible && !activeModal && !isAudioMode && !isLiveTV && focusRow === 'progress' &&
+				(key === 'ArrowUp' || e.keyCode === 38) && !isPausedRef.current && !scrubHoldRef.current.active) {
+				e.preventDefault();
+				e.stopPropagation();
+				executeDeferredSeek();
+				hideControls();
+				return;
+			}
+
 			// Up/Down arrow navigation between rows when controls are visible
 			if (controlsVisible && !activeModal) {
 				showControls();
