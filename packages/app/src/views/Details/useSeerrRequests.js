@@ -239,9 +239,11 @@ const useSeerrRequests = ({
 		setRequestDialog({is4k: !canRequestHd, qualityToggle: canRequestHd && canRequest4k, season: season > 0 ? season : null});
 	}, [canRequestHd, canRequest4k]);
 
-	const handleSubmitRequest = useCallback(({is4k, seasons, serverId, profileId, rootFolder, tvdbId}) => {
+	// fork: no server/profile/folder overrides. On this homelab Riven and the version picker choose the release and
+	// Radarr/Sonarr never download, so Seerr's defaults are all a request needs (the sheet no longer shows them).
+	const handleSubmitRequest = useCallback(({is4k, seasons, tvdbId}) => {
 		setRequestDialog(null);
-		handleRequest(is4k, seasons, {serverId, profileId, rootFolder, tvdbId});
+		handleRequest(is4k, seasons, tvdbId != null ? {tvdbId} : null);
 	}, [handleRequest]);
 
 	const handleCancelTrack = useCallback((is4k) => {
