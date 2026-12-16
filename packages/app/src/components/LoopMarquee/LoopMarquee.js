@@ -1,4 +1,4 @@
-import {useEffect, useLayoutEffect, useRef, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {TV_CANVAS_SCALE} from '../../utils/liveTvGuide';
 import {rootScale} from '../../utils/rootScale';
 
@@ -26,7 +26,11 @@ const LoopMarquee = ({text, active, className}) => {
 	const secondRef = useRef(null);
 	const [overflows, setOverflows] = useState(false);
 
-	useLayoutEffect(() => {
+	// Fork (hero exit hitch): measured after the frame is drawn rather than in the commit. Read in the
+	// commit, the width forced the whole screen's layout there and then, once more on top of the one the
+	// frame does anyway, every time a card took focus (about 150 ms on the Q7). The scroll only starts
+	// after its rest, so a frame drawn before the answer shows nothing different.
+	useEffect(() => {
 		const viewport = viewportRef.current;
 		const first = firstRef.current;
 		if (!active || !viewport || !first) {
