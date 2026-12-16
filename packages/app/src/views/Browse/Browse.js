@@ -119,7 +119,7 @@ const CALENDAR_ROW_IDS = ['radarr_calendar', 'sonarr_calendar'];
 const HERO_SLIDE_MS = 420;
 // The backdrop the hero covered comes back once that move is over. It is counted from the mode change,
 // and the slow frame carrying the change plus the slide fill about 700 ms on the TV, so it waits past them.
-const BACKDROP_REVEAL_MS = 900;
+const BACKDROP_REVEAL_MS = 600;
 
 const rowOffsetTop = (row) => {
 	const parent = row.offsetParent;
@@ -898,8 +898,22 @@ const Browse = ({
 		const node = contentRowsRef.current;
 		// A hero parked by an earlier exit shows again whichever way Home comes back to it.
 		const shownHero = browseMode === 'featured' && document.querySelector('[data-testid="home-hero-f"]');
-		if (shownHero) shownHero.style.visibility = '';
-		if (from === null || !node) return undefined;
+		if (shownHero) {
+			shownHero.style.webkitTransition = 'none';
+			shownHero.style.transition = 'none';
+			shownHero.style.webkitTransform = '';
+			shownHero.style.transform = '';
+			shownHero.style.visibility = '';
+		}
+		if (from === null || !node) {
+			// Shown without a slide, the hero gets its own transitions back once it sits at rest.
+			if (!shownHero) return undefined;
+			const rest = window.requestAnimationFrame(() => {
+				shownHero.style.webkitTransition = '';
+				shownHero.style.transition = '';
+			});
+			return () => window.cancelAnimationFrame(rest);
+		}
 		const delta = from - node.getBoundingClientRect().top;
 		const leaving = browseMode === 'rows';
 		const hero = document.querySelector(leaving ? '[data-testid="home-hero-f-ghost"]' : '[data-testid="home-hero-f"]');
@@ -933,10 +947,15 @@ const Browse = ({
 				place(hero, leaving ? -delta : 0, ease);
 				done = setTimeout(() => {
 					place(node, null, '');
-					place(hero, null, '');
-					// The hero that left is parked out of sight rather than unmounted, since dropping it here
-					// would cost a whole Home render right as the rows settle.
-					if (leaving) park(false);
+					if (leaving) {
+						// The hero that left is parked out of sight rather than unmounted, since dropping it here
+						// would cost a whole Home render right as the rows settle. It stays where the slide took
+						// it: cleared now, its own transition would carry it back down behind the rows.
+						park(false);
+						place(hero, -delta, 'none');
+					} else {
+						place(hero, null, '');
+					}
 				}, HERO_SLIDE_MS);
 			});
 		});
@@ -945,7 +964,8 @@ const Browse = ({
 			if (second) window.cancelAnimationFrame(second);
 			clearTimeout(done);
 			place(node, null, '');
-			place(hero, null, '');
+			if (leaving) place(hero, -delta, 'none');
+			else place(hero, null, '');
 		};
 	}, [browseMode]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -1076,6 +1096,7 @@ const Browse = ({
 					placement={heroFOn ? 'top' : homeBackdropStyle(settings)}
 					covered={heroFOn && browseMode === 'featured'}
 					revealAfterMs={heroFOn ? BACKDROP_REVEAL_MS : undefined}
+					coverAfterMs={heroFOn ? HERO_SLIDE_MS + 80 : undefined}
 				/>
 
 				{featuredItems.length > 0 && showFeaturedBar !== false && (

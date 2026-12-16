@@ -16,7 +16,7 @@ const clampBlur = (amount) => {
 
 const FADE_CLASS = {corner: css.cornerFadeDown, top: css.topFade};
 
-const BackdropLayer = memo(({targetUrl: requestedUrl, blurAmount, overlayOpacity, placement, fadeMs, covered, revealAfterMs}) => {
+const BackdropLayer = memo(({targetUrl: requestedUrl, blurAmount, overlayOpacity, placement, fadeMs, covered, revealAfterMs, coverAfterMs}) => {
 	const blurredUrl = serverBlurredUrl(requestedUrl, blurAmount);
 	const targetUrl = blurredUrl || requestedUrl;
 	const layerARef = useRef(null);
@@ -42,9 +42,17 @@ const BackdropLayer = memo(({targetUrl: requestedUrl, blurAmount, overlayOpacity
 		const was = wasCoveredRef.current;
 		wasCoveredRef.current = Boolean(covered);
 		if (covered) {
-			root.style.visibility = 'hidden';
 			root.style.opacity = '';
 			root.style.transition = '';
+			// Coming back under the hero, the picture stays until the hero has slid over it, so the
+			// space the hero hasn't reached yet doesn't go black for the length of the slide.
+			if (!was && coverAfterMs) {
+				reveal.timer = setTimeout(() => {
+					root.style.visibility = 'hidden';
+				}, coverAfterMs);
+			} else {
+				root.style.visibility = 'hidden';
+			}
 			return undefined;
 		}
 		if (!was || !revealAfterMs) {
@@ -70,7 +78,7 @@ const BackdropLayer = memo(({targetUrl: requestedUrl, blurAmount, overlayOpacity
 			});
 		}), revealAfterMs);
 		return undefined;
-	}, [covered, revealAfterMs]);
+	}, [covered, revealAfterMs, coverAfterMs]);
 
 	useEffect(() => () => {
 		clearTimeout(revealRef.current.timer);
