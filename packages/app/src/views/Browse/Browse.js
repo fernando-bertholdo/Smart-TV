@@ -81,7 +81,9 @@ const CALENDAR_ROW_IDS = ['radarr_calendar', 'sonarr_calendar'];
 // The rows sit in a track that slides them on TVs that glide by transform. The track is its own
 // layer, so it is the rows' offset parent, and a row's place in the scroller adds the track's own.
 // How long Home F's move between the hero and the rows takes, with a little room for its last frame.
-const HERO_SLIDE_MS = 420;
+// The slide's own 380 ms plus room for the slow frames that open it on the TV, so nothing is cleared
+// while it is still moving.
+const HERO_SLIDE_MS = 600;
 // The backdrop the hero covered comes back once that move is over. It is counted from the mode change,
 // and the slow frame carrying the change plus the slide fill about 700 ms on the TV, so it waits past them.
 const BACKDROP_REVEAL_MS = 600;
@@ -351,7 +353,7 @@ const Browse = ({
 	const captureHeroFlip = useCallback((leaving) => {
 		const node = contentRowsRef.current;
 		if (!heroFOn || !node) return;
-		heroFlipRef.current = node.getBoundingClientRect().top;
+		heroFlipRef.current = {top: node.getBoundingClientRect().top, height: node.offsetHeight};
 		// Fork (hero exit hitch): the hero that left stays mounted, parked out of sight, so coming back
 		// reuses it in the same render as the mode change instead of mounting it again.
 		setHeroGhost(leaving);
@@ -847,8 +849,9 @@ const Browse = ({
 	}, [scrollToRow, setBrowseMode, focusableRowFrom, captureHeroFlip]);
 
 	useLayoutEffect(() => {
-		const from = heroFlipRef.current;
+		const flip = heroFlipRef.current;
 		heroFlipRef.current = null;
+		const from = flip ? flip.top : null;
 		const node = contentRowsRef.current;
 		// A hero parked by an earlier exit shows again whichever way Home comes back to it.
 		const shownHero = browseMode === 'featured' && document.querySelector('[data-testid="home-hero-f"]');
@@ -868,7 +871,8 @@ const Browse = ({
 			});
 			return () => window.cancelAnimationFrame(rest);
 		}
-		const delta = from - node.getBoundingClientRect().top;
+		const to = node.getBoundingClientRect().top;
+		const delta = from - to;
 		const leaving = browseMode === 'rows';
 		const hero = document.querySelector(leaving ? '[data-testid="home-hero-f-ghost"]' : '[data-testid="home-hero-f"]');
 		const park = (shown) => {
@@ -887,7 +891,18 @@ const Browse = ({
 			el.style.transform = y === null ? '' : `translate3d(0, ${y}px, 0)`;
 		};
 		place(node, delta, 'none');
-		place(hero, leaving ? 0 : delta, 'none');
+		place(hero, 0, 'none');
+		// Fork (hero slide): the hero is taller than the distance the rows travel, so moved by the same
+		// amount its lower part (title, buttons) stayed on screen over the top row. It travels until its
+		// bottom meets the rows' top, which keeps it tucked behind the rows the whole way.
+		const heroBottom = hero ? hero.getBoundingClientRect().bottom : 0;
+		const heroOff = Math.min(leaving ? -delta : delta, -(heroBottom - (leaving ? to : from)));
+		if (!leaving) {
+			place(hero, heroOff, 'none');
+			// Back on the hero the rows are cut to the peek height at once. Left uncut for the slide, the rows
+			// below the first one stay on screen as they slide down instead of an empty, dark screen.
+			if (flip.height > node.offsetHeight) node.style.overflow = 'visible';
+		}
 		const ease = '-webkit-transform 0.38s cubic-bezier(0.22, 0.61, 0.36, 1), transform 0.38s cubic-bezier(0.22, 0.61, 0.36, 1)';
 		// Fork (hero exit hitch): the frame that shows the start positions is the slow one that carries the
 		// mode change. Started in it, the slide would already be half over when that frame lands and would
@@ -898,17 +913,23 @@ const Browse = ({
 			second = window.requestAnimationFrame(() => {
 				second = 0;
 				place(node, 0, ease);
-				place(hero, leaving ? -delta : 0, ease);
+				place(hero, leaving ? heroOff : 0, ease);
 				done = setTimeout(() => {
 					place(node, null, '');
+					node.style.overflow = '';
 					if (leaving) {
 						// The hero that left is parked out of sight rather than unmounted, since dropping it here
 						// would cost a whole Home render right as the rows settle. It stays where the slide took
 						// it: cleared now, its own transition would carry it back down behind the rows.
 						park(false);
-						place(hero, -delta, 'none');
+						place(hero, heroOff, 'none');
 					} else {
-						place(hero, null, '');
+						// Cleared without a transition, so the hero's own one doesn't replay the last stretch.
+						place(hero, null, 'none');
+						second = window.requestAnimationFrame(() => {
+							second = 0;
+							place(hero, null, '');
+						});
 					}
 				}, HERO_SLIDE_MS);
 			});
@@ -918,8 +939,9 @@ const Browse = ({
 			if (second) window.cancelAnimationFrame(second);
 			clearTimeout(done);
 			place(node, null, '');
-			if (leaving) place(hero, -delta, 'none');
-			else place(hero, null, '');
+			node.style.overflow = '';
+			if (leaving) place(hero, heroOff, 'none');
+			else place(hero, null, 'none');
 		};
 	}, [browseMode]); // eslint-disable-line react-hooks/exhaustive-deps
 
