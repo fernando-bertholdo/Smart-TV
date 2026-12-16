@@ -1,4 +1,4 @@
-import {useEffect, useRef, memo} from 'react';
+import {useEffect, useLayoutEffect, useRef, memo} from 'react';
 import {getPerfTier} from '../../utils/perfTier';
 import {whenStill} from '../../utils/focusScroll';
 import {serverBlurredUrl} from '../../utils/serverBlur';
@@ -16,7 +16,7 @@ const clampBlur = (amount) => {
 
 const FADE_CLASS = {corner: css.cornerFadeDown, top: css.topFade};
 
-const BackdropLayer = memo(({targetUrl: requestedUrl, blurAmount, overlayOpacity, placement, fadeMs, covered}) => {
+const BackdropLayer = memo(({targetUrl: requestedUrl, blurAmount, overlayOpacity, placement, fadeMs, covered, revealAfterMs, coverAfterMs}) => {
 	const blurredUrl = serverBlurredUrl(requestedUrl, blurAmount);
 	const targetUrl = blurredUrl || requestedUrl;
 	const layerARef = useRef(null);
@@ -25,6 +25,65 @@ const BackdropLayer = memo(({targetUrl: requestedUrl, blurAmount, overlayOpacity
 	const currentUrlRef = useRef('');
 	const wantedUrlRef = useRef('');
 	const timeoutRef = useRef(null);
+	const rootRef = useRef(null);
+	const wasCoveredRef = useRef(false);
+	const revealRef = useRef({timer: 0, frame: 0});
+
+	// Fork: a screen that covers the whole backdrop (the Home F hero) has it skip painting, so the TV
+	// doesn't keep its full-screen layers under the picture that hides them. Uncovering it repaints those
+	// layers, which on the TV is a long frame on the graphics side. With `revealAfterMs` that frame waits
+	// until the move that uncovered it is over and the picture fades in, instead of landing in the move.
+	useLayoutEffect(() => {
+		const root = rootRef.current;
+		const reveal = revealRef.current;
+		clearTimeout(reveal.timer);
+		window.cancelAnimationFrame(reveal.frame);
+		if (!root) return undefined;
+		const was = wasCoveredRef.current;
+		wasCoveredRef.current = Boolean(covered);
+		if (covered) {
+			root.style.opacity = '';
+			root.style.transition = '';
+			// Coming back under the hero, the picture stays until the hero has slid over it, so the
+			// space the hero hasn't reached yet doesn't go black for the length of the slide.
+			if (!was && coverAfterMs) {
+				reveal.timer = setTimeout(() => {
+					root.style.visibility = 'hidden';
+				}, coverAfterMs);
+			} else {
+				root.style.visibility = 'hidden';
+			}
+			return undefined;
+		}
+		if (!was || !revealAfterMs) {
+			root.style.visibility = '';
+			return undefined;
+		}
+		root.style.visibility = 'hidden';
+		reveal.timer = setTimeout(() => whenStill(() => {
+			root.style.transition = 'none';
+			root.style.opacity = '0';
+			root.style.visibility = '';
+			reveal.frame = window.requestAnimationFrame(() => {
+				reveal.frame = window.requestAnimationFrame(() => {
+					reveal.frame = 0;
+					root.style.transition = 'opacity 0.3s ease';
+					root.style.opacity = '1';
+					// Done fading, it goes back to a plain layer with nothing pending on it.
+					reveal.timer = setTimeout(() => {
+						root.style.transition = '';
+						root.style.opacity = '';
+					}, 350);
+				});
+			});
+		}), revealAfterMs);
+		return undefined;
+	}, [covered, revealAfterMs, coverAfterMs]);
+
+	useEffect(() => () => {
+		clearTimeout(revealRef.current.timer);
+		window.cancelAnimationFrame(revealRef.current.frame);
+	}, []);
 
 	useEffect(() => {
 		return () => {
@@ -98,9 +157,7 @@ const BackdropLayer = memo(({targetUrl: requestedUrl, blurAmount, overlayOpacity
 	const overlayStyle = typeof overlayOpacity === 'number' ? {opacity: overlayOpacity} : undefined;
 
 	return (
-		// Fork: a screen that covers the whole backdrop (the Home F hero) has it skip painting, so the
-		// TV doesn't keep its full-screen layers under the picture that hides them.
-		<div className={css.globalBackdrop} style={covered ? {visibility: 'hidden'} : undefined}>
+		<div className={css.globalBackdrop} ref={rootRef}>
 			{/* The frames stay mounted either way, so the layers keep the picture they hold */}
 			<div className={placement === 'corner' ? css.cornerFadeLeft : css.fill}>
 				<div className={FADE_CLASS[placement] || css.fill}>

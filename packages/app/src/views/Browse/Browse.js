@@ -80,6 +80,12 @@ const CALENDAR_ROW_IDS = ['radarr_calendar', 'sonarr_calendar'];
 
 // The rows sit in a track that slides them on TVs that glide by transform. The track is its own
 // layer, so it is the rows' offset parent, and a row's place in the scroller adds the track's own.
+// How long Home F's move between the hero and the rows takes, with a little room for its last frame.
+const HERO_SLIDE_MS = 420;
+// The backdrop the hero covered comes back once that move is over. It is counted from the mode change,
+// and the slow frame carrying the change plus the slide fill about 700 ms on the TV, so it waits past them.
+const BACKDROP_REVEAL_MS = 600;
+
 const rowOffsetTop = (row) => {
 	const parent = row.offsetParent;
 	return row.offsetTop + (parent && parent.hasAttribute && parent.hasAttribute('data-glide-track') ? parent.offsetTop : 0);
@@ -340,12 +346,15 @@ const Browse = ({
 	// Home F moves between the hero and the rows like a page scroll: the rows (and the hero leaving or coming
 	// back) slide by transform from where they were to where the new mode puts them, instead of jumping.
 	const heroFlipRef = useRef(null);
+	const heroFocusPendingRef = useRef(false);
 	const [heroGhost, setHeroGhost] = useState(false);
 	const captureHeroFlip = useCallback((leaving) => {
 		const node = contentRowsRef.current;
 		if (!heroFOn || !node) return;
 		heroFlipRef.current = node.getBoundingClientRect().top;
-		if (leaving) setHeroGhost(true);
+		// Fork (hero exit hitch): the hero that left stays mounted, parked out of sight, so coming back
+		// reuses it in the same render as the mode change instead of mounting it again.
+		setHeroGhost(leaving);
 	}, [heroFOn]);
 	const handleHeroSlideOpened = useCallback((slide) => {
 		if (!slide?._arrivalId) return;
@@ -440,8 +449,13 @@ const Browse = ({
 		settle.frame = window.requestAnimationFrame(step);
 	}, [pinMainScroll, restRowScroll]);
 
-	const scrollToRow = useCallback((rowIndex, thenFocus, cardIndex, cardId) => {
+	const scrollToRow = useCallback((rowIndex, thenFocus, cardIndex, cardId, focusNow) => {
 		if (scrollTimeoutRef.current) clearTimeout(scrollTimeoutRef.current);
+		// Fork (hero exit hitch): focusing in the same task as the move lets React fold the row's focus
+		// updates into the render the move already pays for, rather than a second one a frame later.
+		if (thenFocus && focusNow && rowIndex < mountedRowsRef.current && focusRow(rowIndex, cardIndex, cardId)) {
+			thenFocus = false;
+		}
 		if (rowIndex >= mountedRowsRef.current) {
 			pendingScrollRef.current = [rowIndex, thenFocus, cardIndex, cardId];
 			setMountedRows(rowIndex + 1 + ROWS_AHEAD);
@@ -537,14 +551,15 @@ const Browse = ({
 			if (showFeaturedBar !== false && featuredItems.length > 0) {
 				captureHeroFlip(false);
 				setBrowseMode('featured');
-				setTimeout(() => Spotlight.focus('featured-banner'), 50);
+				if (heroFOn) heroFocusPendingRef.current = true;
+				else setTimeout(() => Spotlight.focus('featured-banner'), 50);
 			} else if (settings.navbarPosition !== 'left') {
 				Spotlight.focus('navbar-home');
 			}
 			return;
 		}
 		scrollToRow(targetIndex, true);
-	}, [showFeaturedBar, featuredItems.length, settings.navbarPosition, scrollToRow, setBrowseMode, focusableRowFrom, captureHeroFlip]);
+	}, [showFeaturedBar, featuredItems.length, settings.navbarPosition, scrollToRow, setBrowseMode, focusableRowFrom, captureHeroFlip, heroFOn]);
 
 	filteredRowsRef.current = filteredRows;
 
@@ -828,21 +843,42 @@ const Browse = ({
 	const handleNavigateDownFromFeatured = useCallback(() => {
 		captureHeroFlip(true);
 		setBrowseMode('rows');
-		scrollToRow(focusableRowFrom(0, 1), true);
+		scrollToRow(focusableRowFrom(0, 1), true, undefined, undefined, true);
 	}, [scrollToRow, setBrowseMode, focusableRowFrom, captureHeroFlip]);
 
 	useLayoutEffect(() => {
 		const from = heroFlipRef.current;
 		heroFlipRef.current = null;
 		const node = contentRowsRef.current;
-		if (from === null || !node) return undefined;
-		const delta = from - node.getBoundingClientRect().top;
-		if (Math.abs(delta) < 2) {
-			setHeroGhost(false);
-			return undefined;
+		// A hero parked by an earlier exit shows again whichever way Home comes back to it.
+		const shownHero = browseMode === 'featured' && document.querySelector('[data-testid="home-hero-f"]');
+		if (shownHero) {
+			shownHero.style.webkitTransition = 'none';
+			shownHero.style.transition = 'none';
+			shownHero.style.webkitTransform = '';
+			shownHero.style.transform = '';
+			shownHero.style.visibility = '';
 		}
+		if (from === null || !node) {
+			// Shown without a slide, the hero gets its own transitions back once it sits at rest.
+			if (!shownHero) return undefined;
+			const rest = window.requestAnimationFrame(() => {
+				shownHero.style.webkitTransition = '';
+				shownHero.style.transition = '';
+			});
+			return () => window.cancelAnimationFrame(rest);
+		}
+		const delta = from - node.getBoundingClientRect().top;
 		const leaving = browseMode === 'rows';
 		const hero = document.querySelector(leaving ? '[data-testid="home-hero-f-ghost"]' : '[data-testid="home-hero-f"]');
+		const park = (shown) => {
+			if (hero) hero.style.visibility = shown ? '' : 'hidden';
+		};
+		park(true);
+		if (Math.abs(delta) < 2) {
+			if (leaving) park(false);
+			return undefined;
+		}
 		const place = (el, y, transition) => {
 			if (!el) return;
 			el.style.webkitTransition = transition;
@@ -852,21 +888,48 @@ const Browse = ({
 		};
 		place(node, delta, 'none');
 		place(hero, leaving ? 0 : delta, 'none');
-		void node.offsetHeight; // the start positions land before the slide begins
 		const ease = '-webkit-transform 0.38s cubic-bezier(0.22, 0.61, 0.36, 1), transform 0.38s cubic-bezier(0.22, 0.61, 0.36, 1)';
-		place(node, 0, ease);
-		place(hero, leaving ? -delta : 0, ease);
-		const done = setTimeout(() => {
-			place(node, null, '');
-			place(hero, null, '');
-			setHeroGhost(false);
-		}, 420);
+		// Fork (hero exit hitch): the frame that shows the start positions is the slow one that carries the
+		// mode change. Started in it, the slide would already be half over when that frame lands and would
+		// open with a jump, so it starts on the frame after.
+		let done = 0;
+		let second = 0;
+		const first = window.requestAnimationFrame(() => {
+			second = window.requestAnimationFrame(() => {
+				second = 0;
+				place(node, 0, ease);
+				place(hero, leaving ? -delta : 0, ease);
+				done = setTimeout(() => {
+					place(node, null, '');
+					if (leaving) {
+						// The hero that left is parked out of sight rather than unmounted, since dropping it here
+						// would cost a whole Home render right as the rows settle. It stays where the slide took
+						// it: cleared now, its own transition would carry it back down behind the rows.
+						park(false);
+						place(hero, -delta, 'none');
+					} else {
+						place(hero, null, '');
+					}
+				}, HERO_SLIDE_MS);
+			});
+		});
 		return () => {
+			window.cancelAnimationFrame(first);
+			if (second) window.cancelAnimationFrame(second);
 			clearTimeout(done);
 			place(node, null, '');
-			place(hero, null, '');
+			if (leaving) place(hero, -delta, 'none');
+			else place(hero, null, '');
 		};
 	}, [browseMode]); // eslint-disable-line react-hooks/exhaustive-deps
+
+	// Fork (hero exit hitch): Up from the top row focuses the hero as soon as the commit that shows it lands,
+	// so the hero's focus updates join that frame instead of taking one of their own 50 ms later.
+	useLayoutEffect(() => {
+		if (!heroFocusPendingRef.current || browseMode !== 'featured') return;
+		heroFocusPendingRef.current = false;
+		if (!Spotlight.focus('featured-banner')) setTimeout(() => Spotlight.focus('featured-banner'), 50);
+	}, [browseMode]);
 
 	// Back below the top row returns the list to it rather than leaving, so the exit
 	// prompt only shows from the top of the screen.
@@ -985,7 +1048,9 @@ const Browse = ({
 					targetUrl={targetBackdropUrl}
 					blurAmount={settings.backdropBlurHome}
 					placement={heroFOn ? 'top' : homeBackdropStyle(settings)}
-					covered={heroFOn && browseMode === 'featured' && !heroGhost}
+					covered={heroFOn && browseMode === 'featured'}
+					revealAfterMs={heroFOn ? BACKDROP_REVEAL_MS : undefined}
+					coverAfterMs={heroFOn ? HERO_SLIDE_MS + 80 : undefined}
 				/>
 
 				{featuredItems.length > 0 && showFeaturedBar !== false && (
