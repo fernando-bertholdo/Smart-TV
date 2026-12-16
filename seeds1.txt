@@ -1,0 +1,23 @@
+/Items?userId=6bc358db3fae4dd09db1d4379bce8210&IncludeItemTypes=Episode&Filters=IsPlayed&Recursive=true&SortBy=DatePlayed&SortOrder=Descending&Limit=100&Fields=UserData%2CSeriesId
+/Items?userId=6bc358db3fae4dd09db1d4379bce8210&IncludeItemTypes=Movie,Series&Recursive=true&SortBy=Random&Limit=10&Fields=PrimaryImageAspectRatio%2COverview%2CGenres%2CProviderIds%2CRemoteTrailers%2COfficialRating%2CChildCount&HasBackdrop=true&ExcludeItemTypes=BoxSet
+/Moonfin/CustomRows/Items?source=mdblist&type=list_url&params=%7B%22username%22%3A%22fe.bertholdo7%22%2C%22listname%22%3A%22shows-ao-vivo%22%7D&language=en-US
+/Moonfin/CustomRows/Items?source=mdblist&type=list_url&params=%7B%22username%22%3A%22fe.bertholdo7%22%2C%22listname%22%3A%22top-10-filmes-em-alta-no-brasil%22%7D&language=en-US
+/Moonfin/CustomRows/Items?source=mdblist&type=list_url&params=%7B%22username%22%3A%22fe.bertholdo7%22%2C%22listname%22%3A%22top-10-series-em-alta-no-brasil%22%7D&language=en-US
+/Moonfin/Games/Libraries
+/Moonfin/Notifications/Prefs
+/Moonfin/Ping
+/Moonfin/Seerr/Config
+/Moonfin/Seerr/Status
+/Moonfin/Settings
+/Moonfin/Settings/Stream
+/Moonfin/Themes
+/Moonfin/WatchParty/Config
+/Shows/NextUp?UserId=6bc358db3fae4dd09db1d4379bce8210&Limit=24&Fields=DateCreated%2CPremiereDate%2CPrimaryImageAspectRatio%2COfficialRating%2COverview%2CGenres%2CGenreItems%2CProductionYear%2CRunTimeTicks%2CCommunityRating%2CCriticRating%2CProviderIds%2CImageTags%2CBackdropImageTags%2CParentBackdropImageTags%2CParentBackdropItemId%2CParentThumbItemId%2CParentLogoItemId%2CParentLogoImageTag%2CSeriesPrimaryImageTag%2CParentPrimaryImageTag%2CSeriesName%2CSeriesId%2CParentIndexNumber%2CIndexNumber%2CUserData%2CAlbumArtist%2CAlbumId%2CAlbumPrimaryImageTag&NextUpDateCutoff=2025-12-16T04%3A45%3A47.433Z
+/SyncPlay/List
+/UserItems/Resume?userId=6bc358db3fae4dd09db1d4379bce8210&Limit=12&MediaTypes=Video&Fields=DateCreated%2CPremiereDate%2CPrimaryImageAspectRatio%2COfficialRating%2COverview%2CGenres%2CGenreItems%2CProductionYear%2CRunTimeTicks%2CCommunityRating%2CCriticRating%2CProviderIds%2CImageTags%2CBackdropImageTags%2CParentBackdropImageTags%2CParentBackdropItemId%2CParentThumbItemId%2CParentLogoItemId%2CParentLogoImageTag%2CSeriesPrimaryImageTag%2CParentPrimaryImageTag%2CSeriesName%2CSeriesId%2CParentIndexNumber%2CIndexNumber%2CUserData%2CAlbumArtist%2CAlbumId%2CAlbumPrimaryImageTag
+/UserViews?userId=6bc358db3fae4dd09db1d4379bce8210
+/Users/6bc358db3fae4dd09db1d4379bce8210
+POST /Sessions/Capabilities/Full
+/Users/{uid}/Items/Latest?Limit=20&Fields=ProviderIds,Overview,Genres,ImageTags,BackdropImageTags,ProductionYear,RunTimeTicks,CommunityRating,OfficialRating,Tags
+/Items?userId={uid}&IncludeItemTypes=Movie,Series&Recursive=true&Tags=Vencedor%20do%20Oscar&Limit=60&Fields=ProviderIds,Overview,Genres,Tags,ImageTags,BackdropImageTags,ProductionYear,RunTimeTicks,CommunityRating,OfficialRating
+/Items?userId={uid}&IncludeItemTypes=Series&Recursive=true&SortBy=CommunityRating&SortOrder=Descending&Limit=40&Fields=ProviderIds,Overview,Genres,Tags,ImageTags,BackdropImageTags,ProductionYear,CommunityRating,OfficialRating
