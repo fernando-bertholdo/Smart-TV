@@ -141,3 +141,165 @@
 .floatingHidden {
 	opacity: 0;
 }
+
+// Several requests: their rings stack, each tucked a little under the one before.
+.stack {
+	display: flex;
+	align-items: center;
+	flex: 0 0 auto;
+}
+
+.stacked {
+	margin-left: -20px;
+	box-shadow: -2px 0 0 2px rgba(20, 22, 28, 0.9);
+}
+
+.floating.interactive {
+	pointer-events: auto;
+
+	&:focus,
+	&:global(.spottable):focus {
+		transform: scale(1.04);
+		border-color: rgba(255, 255, 255, 0.95);
+		background: rgba(40, 44, 54, 0.92);
+	}
+}
+
+// Finished requests from the last day still behind the clock.
+.dot {
+	width: 12px;
+	height: 12px;
+	margin-right: 14px;
+	border-radius: 50%;
+	background: #34C759;
+	flex: 0 0 auto;
+}
+
+// "Seus pedidos": hangs under the capsule in the top right corner.
+.panelScrim {
+	position: fixed;
+	top: 0;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	z-index: 900;
+	background: rgba(0, 0, 0, 0.45);
+}
+
+.panel {
+	position: absolute;
+	top: 112px;
+	right: 48px;
+	width: 680px;
+	max-height: 820px;
+	padding: 24px 0 16px;
+	border-radius: 28px;
+	background: rgba(20, 22, 28, 0.96);
+	border: 2px solid rgba(255, 255, 255, 0.10);
+	box-shadow: 0 16px 48px rgba(0, 0, 0, 0.55);
+	color: rgba(255, 255, 255, 0.95);
+	overflow: hidden;
+	animation: requestPanelIn 180ms ease-out;
+}
+
+.panelHeader {
+	padding: 0 32px 12px;
+	font-size: 26px;
+	font-weight: 600;
+}
+
+.panelList {
+	max-height: 740px;
+	overflow-y: auto;
+}
+
+.panelRow {
+	display: flex;
+	align-items: center;
+	margin: 4px 16px;
+	padding: 12px 16px;
+	border-radius: 20px;
+	border: 2px solid transparent;
+	transition: background 140ms ease, border-color 140ms ease;
+
+	&:focus,
+	&:global(.spottable):focus {
+		outline: none;
+		background: rgba(255, 255, 255, 0.10);
+		border-color: rgba(255, 255, 255, 0.9);
+	}
+}
+
+.panelText {
+	flex: 1 1 auto;
+	min-width: 0;
+	margin-left: 18px;
+}
+
+.panelTitle {
+	font-size: 24px;
+	font-weight: 600;
+	line-height: 30px;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.panelLine {
+	font-size: 19px;
+	line-height: 24px;
+	color: rgba(255, 255, 255, 0.68);
+	white-space: nowrap;
+}
+
+.episodes {
+	display: flex;
+	align-items: center;
+	margin-top: 8px;
+}
+
+.episodesBar {
+	position: relative;
+	width: 200px;
+	height: 6px;
+	border-radius: 3px;
+	background: rgba(255, 255, 255, 0.16);
+	overflow: hidden;
+}
+
+.episodesFill {
+	position: absolute;
+	top: 0;
+	left: 0;
+	bottom: 0;
+	border-radius: 3px;
+	background: #A97CFF;
+}
+
+.episodesText {
+	margin-left: 12px;
+	font-size: 17px;
+	color: rgba(255, 255, 255, 0.68);
+}
+
+.watch {
+	flex: 0 0 auto;
+	margin-left: 16px;
+	padding: 8px 18px;
+	border-radius: 18px;
+	background: #34C759;
+	color: #0b1a10;
+	font-size: 19px;
+	font-weight: 700;
+}
+
+@keyframes requestPanelIn {
+	from {
+		opacity: 0;
+		transform: translateY(-10px);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
+}

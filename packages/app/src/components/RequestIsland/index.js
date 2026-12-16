@@ -1,1 +1,1 @@
-export {default, RequestRing, requestLine} from './RequestIsland';
+export {default, RequestRing, requestLine, requestNotice, summaryOf} from './RequestIsland';

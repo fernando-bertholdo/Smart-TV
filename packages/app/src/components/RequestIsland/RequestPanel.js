@@ -1,0 +1,60 @@
+import {memo, useCallback} from 'react';
+import Spottable from '@enact/spotlight/Spottable';
+
+import {portal, useDialogLayer} from '../CoreDialog/CoreDialog';
+import {ModalContainer} from '../../utils/spotlightContainers';
+import {stageShort, stepOf, titleOf} from '../../services/requestProgress';
+import {RequestRing, episodesOf} from './RequestRing';
+
+import css from './RequestIsland.module.less';
+
+const SpottableDiv = Spottable('div');
+
+const kindLabel = (r) => (r.tipo === 'movie' ? 'Filme' : 'Série');
+
+const stepLine = (r) => {
+	if (r.etapa === 'pronto') return `${kindLabel(r)} · Pronto para assistir`;
+	const step = stepOf(r);
+	return `${kindLabel(r)} · ${stageShort(r.etapa)}${step ? ` · ${step}` : ''}`;
+};
+
+const Row = memo(({request, first, onPick}) => {
+	const handleClick = useCallback(() => onPick(request), [onPick, request]);
+	const eps = episodesOf(request);
+	const ready = request.etapa === 'pronto';
+	return (
+		<SpottableDiv className={css.panelRow} onClick={handleClick} data-selected={first ? 'true' : undefined}>
+			<RequestRing request={request} size={64} />
+			<div className={css.panelText}>
+				<div className={css.panelTitle}>{titleOf(request)}</div>
+				<div className={css.panelLine}>{stepLine(request)}</div>
+				{eps ? (
+					<div className={css.episodes}>
+						<div className={css.episodesBar}><div className={css.episodesFill} style={{width: `${(100 * eps.done) / eps.total}%`}} /></div>
+						<div className={css.episodesText}>{`${eps.done} de ${eps.total} episódios`}</div>
+					</div>
+				) : null}
+			</div>
+			{ready ? <div className={css.watch}>Assistir</div> : null}
+		</SpottableDiv>
+	);
+});
+
+// Local build: "Seus pedidos", opened from the capsule. One row per request still on its way or
+// finished in the last day; OK opens the title, Back closes.
+const RequestPanel = ({open, requests, onClose, onPick}) => {
+	const handleScrimClick = useDialogLayer({open, onClose, spotlightId: 'request-panel'});
+	if (!open) return null;
+	return portal(
+		<div className={css.panelScrim} onClick={handleScrimClick}>
+			<ModalContainer spotlightId="request-panel" className={css.panel}>
+				<div className={css.panelHeader}>Seus pedidos</div>
+				<div className={css.panelList}>
+					{requests.map((r, i) => <Row key={r.pedido_id} request={r} first={i === 0} onPick={onPick} />)}
+				</div>
+			</ModalContainer>
+		</div>
+	);
+};
+
+export default memo(RequestPanel);

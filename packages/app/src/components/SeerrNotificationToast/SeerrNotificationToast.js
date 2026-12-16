@@ -6,7 +6,8 @@ const AUTO_DISMISS_MS = 7000;
 
 // Passive banner for Seerr notifications pushed over the settings stream, and
 // for anything else the shell has to say in passing. It never takes focus so
-// D-pad navigation is undisturbed. An icon path, when given, leads the text.
+// D-pad navigation is undisturbed. An icon path, when given, leads the text. Local build: below
+// drops it under the corner capsule, for news about what the capsule shows.
 const SeerrNotificationToast = ({notification, onDismiss}) => {
 	useEffect(() => {
 		if (!notification) return;
@@ -17,7 +18,7 @@ const SeerrNotificationToast = ({notification, onDismiss}) => {
 	if (!notification) return null;
 
 	return (
-		<div className={css.toast} key={notification.key}>
+		<div className={`${css.toast} ${notification.below ? css.below : ''}`} key={notification.key}>
 			{notification.icon ? (
 				<svg className={css.icon} viewBox="0 -960 960 960" aria-hidden="true"><path d={notification.icon} /></svg>
 			) : null}

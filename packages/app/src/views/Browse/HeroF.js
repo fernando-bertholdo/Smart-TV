@@ -170,7 +170,9 @@ const HeroF = memo(({
 		} else if (e.keyCode === KEYS.UP) {
 			e.preventDefault();
 			e.stopPropagation();
+			// Local build: with the sidebar, Up reaches the request capsule in the corner when it holds any.
 			if (settings.navbarPosition !== 'left') Spotlight.focus('navbar-home');
+			else Spotlight.focus('request-capsule');
 		} else if (e.keyCode === KEYS.DOWN) {
 			e.preventDefault();
 			e.stopPropagation();

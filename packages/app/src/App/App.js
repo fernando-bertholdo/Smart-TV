@@ -49,8 +49,8 @@ import {useVersionCheck} from '../hooks/useVersionCheck';
 import UpdateNotification from '../components/UpdateNotification';
 import {ItemMenuProvider} from '../components/ItemContextMenu';
 import SeerrNotificationToast from '../components/SeerrNotificationToast';
-import {onRequestEvent, selectionFor, titleOf, posterOf} from '../services/requestProgress';
-import RequestIsland, {requestLine} from '../components/RequestIsland';
+import {onRequestEvent, selectionFor} from '../services/requestProgress';
+import RequestIsland, {requestNotice} from '../components/RequestIsland';
 import ServerMessagesDialog from '../components/ServerMessagesDialog';
 import NavBar from '../components/NavBar';
 import Sidebar from '../components/Sidebar';
@@ -134,6 +134,8 @@ const LIBRARY_RETRY_DELAYS_MS = [3000, 8000, 20000, 45000];
 const partyRoom = (state) => state.room;
 
 const MAX_HISTORY_LENGTH = 10;
+// Local build: request news arriving this close together shares one banner.
+const REQUEST_NOTICE_GATHER_MS = 2500;
 const SpottableButton = Spottable('button');
 const BOOK_READERS = {comic: ComicViewer, epub: EpubReader, pdf: PdfReader};
 
@@ -2223,23 +2225,33 @@ const AppContent = (props) => {
 		handleSelectItem(seerrDetailStub(normalized));
 	}, [handleSelectItem]);
 
-	// Local build: the request capsule and the "On the way" row open the title they show.
+	// Local build: the request capsule and its "Seus pedidos" list open the title they show.
 	const handleOpenRequest = useCallback((request) => {
 		handleSelectSeerrItem(selectionFor(request));
 	}, [handleSelectSeerrItem]);
 
-	// Local build: a passing banner each time one of the viewer's requests moves a step.
+	// Local build: a passing banner when the viewer's requests move a step. News that lands within
+	// a few seconds (a batch just sent, two films finishing together) shares one banner.
 	const [requestToast, setRequestToast] = useState(null);
 	const dismissRequestToast = useCallback(() => setRequestToast(null), []);
-	useEffect(() => onRequestEvent(({request, subtitleArrived}) => {
-		if (request.meu === false) return;
-		const title = titleOf(request);
-		let body = requestLine(request);
-		if (subtitleArrived) body = 'Legenda em português pronta';
-		else if (request.etapa === 'pronto') body = 'Pronto para assistir';
-		else if (request.texto) body = `${request.texto}${request.detalhe ? ` · ${request.detalhe}` : ''}`;
-		setRequestToast({key: `${request.pedido_id}-${request.etapa}-${Date.now()}`, title, body, image: posterOf(request)});
-	}), []);
+	useEffect(() => {
+		let pending = [];
+		let timer = null;
+		const off = onRequestEvent((event) => {
+			if (event.request.meu === false) return;
+			pending.push(event);
+			clearTimeout(timer);
+			timer = setTimeout(() => {
+				const notice = requestNotice(pending);
+				pending = [];
+				if (notice) setRequestToast({...notice, below: true});
+			}, REQUEST_NOTICE_GATHER_MS);
+		});
+		return () => {
+			off();
+			clearTimeout(timer);
+		};
+	}, []);
 
 	const handleSelectSeerrGenre = useCallback((genreId, genreName, mediaType) => {
 		setSeerrBrowse({browseType: 'genre', item: {id: genreId, name: genreName}, mediaType});
@@ -2509,7 +2521,7 @@ const AppContent = (props) => {
 			) : null}
 			{/* Local build: with the sidebar, request progress floats in the top right corner. */}
 			{showNavBar && settings.navbarPosition === 'left' && panelIndex !== PANELS.PLAYER ? (
-				<RequestIsland floating hidden={trailerHidesChrome} clock={floatingClock || undefined} />
+				<RequestIsland floating hidden={trailerHidesChrome} clock={floatingClock || undefined} onOpenRequest={handleOpenRequest} />
 			) : null}
 			{showNavBar && settings.navbarPosition === 'left' ? null : showNavBar ? (
 				<NavBar
