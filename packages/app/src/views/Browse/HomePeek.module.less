@@ -28,6 +28,9 @@
 	box-shadow: 0 0 0 4px var(--theme-focus-border-color, #ffffff);
 }
 
+// The stills fade and push on their own compositor layers, which the old TV engines (Tizen 3/4)
+// don't clip to the card's rounded corners: the corners came out square. Each layer carries the
+// radius itself, and the mask makes the engine clip the composited layers to it.
 .stills {
 	position: absolute;
 	top: 0;
@@ -35,6 +38,8 @@
 	bottom: 0;
 	left: 0;
 	overflow: hidden;
+	border-radius: inherit;
+	-webkit-mask-image: -webkit-radial-gradient(white, black);
 }
 
 .still {
@@ -43,6 +48,7 @@
 	right: 0;
 	bottom: 0;
 	left: 0;
+	border-radius: inherit;
 	background-size: cover;
 	background-position: center 30%;
 	opacity: 0;
