@@ -50,7 +50,7 @@ import UpdateNotification from '../components/UpdateNotification';
 import {ItemMenuProvider} from '../components/ItemContextMenu';
 import SeerrNotificationToast from '../components/SeerrNotificationToast';
 import {onRequestEvent, selectionFor} from '../services/requestProgress';
-import RequestIsland, {requestNotice} from '../components/RequestIsland';
+import RequestIsland, {isRequestPanelOpen, requestNotice} from '../components/RequestIsland';
 import ServerMessagesDialog from '../components/ServerMessagesDialog';
 import NavBar from '../components/NavBar';
 import Sidebar from '../components/Sidebar';
@@ -1222,6 +1222,9 @@ const AppContent = (props) => {
 					handleCopyPickClosed();
 					return;
 				}
+
+				// Local build: the request list closes itself on back; the press stops there.
+				if (isRequestPanelOpen()) return;
 
 				if (updateInfo) {
 					dismissUpdate();

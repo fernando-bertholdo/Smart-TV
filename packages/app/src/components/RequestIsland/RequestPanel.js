@@ -1,4 +1,4 @@
-import {memo, useCallback} from 'react';
+import {memo, useCallback, useEffect} from 'react';
 import Spottable from '@enact/spotlight/Spottable';
 
 import {portal, useDialogLayer} from '../CoreDialog/CoreDialog';
@@ -40,10 +40,22 @@ const Row = memo(({request, first, onPick}) => {
 	);
 });
 
+// Whether the list is open. The app's own Back handler shares the window with the list's, and
+// stopPropagation doesn't reach a sibling listener, so it checks this before asking to exit.
+let openCount = 0;
+export const isRequestPanelOpen = () => openCount > 0;
+
 // Local build: "Seus pedidos", opened from the capsule. One row per request still on its way or
 // finished in the last day; OK opens the title, Back closes.
 const RequestPanel = ({open, requests, onClose, onPick}) => {
 	const handleScrimClick = useDialogLayer({open, onClose, spotlightId: 'request-panel'});
+	useEffect(() => {
+		if (!open) return undefined;
+		openCount += 1;
+		return () => {
+			openCount -= 1;
+		};
+	}, [open]);
 	if (!open) return null;
 	return portal(
 		<div className={css.panelScrim} onClick={handleScrimClick}>
