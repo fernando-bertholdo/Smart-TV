@@ -53,9 +53,9 @@ describe('resultLooksLike', () => {
 
 describe('fallbackQueries', () => {
 	test('drops articles, then the longest word, then its start', () => {
-		expect(fallbackQueries('o contratempo')).toEqual(['contratempo', 'contrat', 'contr']);
-		expect(fallbackQueries('um contratenpo')).toEqual(['contratenpo', 'contrat', 'contr']);
-		expect(fallbackQueries('devorador estrlas')).toEqual(['devorador', 'devor']);
+		expect(fallbackQueries('o contratempo')).toEqual(['contratempo', 'contratemp', 'contratem', 'contrate', 'contrat', 'contra', 'contr']);
+		expect(fallbackQueries('um contratenpo')).toEqual(['contratenpo', 'contratenp', 'contraten', 'contrate', 'contrat', 'contra', 'contr']);
+		expect(fallbackQueries('devorador estrlas')).toEqual(['devorador', 'devorado', 'devorad', 'devora', 'devor']);
 	});
 	test('nothing looser for a query of only small words', () => {
 		expect(fallbackQueries('o a')).toEqual([]);
@@ -95,6 +95,13 @@ describe('searchSeerrTolerant', () => {
 		const people = async () => { calls++; return {results: [{id: 7, mediaType: 'person', name: 'Ricardo Darin'}]}; };
 		await searchSeerrTolerant(people, 'ricardo darin');
 		expect(calls).toBe(1);
+	});
+	test('a short start that floods the page is not reached when a longer one works', async () => {
+		const flood = async (query) => (query.length <= 7
+			? {results: Array.from({length: 20}, (_, i) => ({id: 100 + i, mediaType: 'movie', title: `Contrato ${i}`}))}
+			: fakeSearch(query));
+		const res = await searchSeerrTolerant(flood, 'um contratenpo');
+		expect(res.results[0].id).toBe(411088);
 	});
 	test('nothing close stays empty', async () => {
 		const res = await searchSeerrTolerant(fakeSearch, 'xyzzy plugh');

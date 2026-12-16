@@ -77,13 +77,13 @@ export const fallbackQueries = (text) => {
 	};
 	// Without the articles: "o contratempo" -> "contratempo", "um contratemp" -> "contratemp".
 	add(kept.join(' '));
-	// The longest word alone, then its start, so a slip later in the word still finds the title
-	// ("contratenpo" -> "contrat"), and a shorter start for a slip nearer the front.
+	// The longest word alone, then its start one letter shorter at a time, so a slip later in the
+	// word still finds the title ("contratenpo" -> "contrate") before a short start that matches
+	// too many titles to keep the right one on the first page.
 	const longest = kept.reduce((best, word) => (word.length > best.length ? word : best), '');
 	if (kept.length > 1) add(longest);
 	if (longest.length >= 7) {
-		add(longest.slice(0, Math.max(5, longest.length - 4)));
-		add(longest.slice(0, 5));
+		for (let len = longest.length - 1; len >= Math.max(5, longest.length - 6); len--) add(longest.slice(0, len));
 	}
 	return out;
 };
