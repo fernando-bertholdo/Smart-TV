@@ -61,6 +61,12 @@
 	font-size: 28px;
 	font-weight: 500;
 	white-space: nowrap;
+	// Digits of one width and a fixed box, so the time changing never resizes the pill.
+	font-variant-numeric: tabular-nums;
+	-webkit-font-feature-settings: 'tnum';
+	font-feature-settings: 'tnum';
+	min-width: 78px;
+	text-align: center;
 }
 
 .ring {
@@ -128,9 +134,11 @@
 	top: 30px;
 	right: 48px;
 	z-index: 60;
-	pointer-events: none;
-	box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
 	transition: opacity 200ms ease;
+
+	.capsule {
+		box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+	}
 }
 
 .clockCapsule {
@@ -154,25 +162,19 @@
 	box-shadow: -2px 0 0 2px rgba(20, 22, 28, 0.9);
 }
 
-.floating.interactive {
-	pointer-events: auto;
-
-	&:focus,
-	&:global(.spottable):focus {
-		transform: scale(1.04);
-		border-color: rgba(255, 255, 255, 0.95);
-		background: rgba(40, 44, 54, 0.92);
-	}
+// The clock and the requests side by side, each in its own pill.
+.pair {
+	display: flex;
+	align-items: center;
 }
 
-// Finished requests from the last day still behind the clock.
-.dot {
-	width: 12px;
-	height: 12px;
-	margin-right: 14px;
-	border-radius: 50%;
-	background: #34C759;
-	flex: 0 0 auto;
+.requestsPill {
+	margin-right: 12px;
+}
+
+// Just a ring: as tall as the clock's pill and as wide.
+.compact {
+	padding: 0 8px;
 }
 
 // "Seus pedidos": hangs under the capsule in the top right corner.

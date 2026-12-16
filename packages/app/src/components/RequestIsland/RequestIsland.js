@@ -37,12 +37,11 @@ const RingStack = ({visible}) => {
 	);
 };
 
-// Local build: the clock's capsule. With requests on their way it carries them: one request shows
-// its ring, title and step; several stack their rings under a count ("3 a caminho"). OK opens the
-// title when there is one, or the "Seus pedidos" list. Once the capsule has gone back to just the
-// clock, finished requests from the last day still sit behind it, marked by a small dot.
-// With the left sidebar the clock lives in the sidebar, so the capsule floats on its own in the
-// top right corner instead (floating); Up from the top of Home reaches it.
+// Local build: the requests pill beside the clock. One request shows its ring, title and step;
+// several stack their rings under a count ("3 a caminho"). OK opens the title when there is one,
+// or the "Seus pedidos" list. After the first hour a finished request shrinks to a small pill with
+// just its ring, for up to a day. With the left sidebar both pills float in the top right corner
+// (floating); Up from the top of Home reaches the requests pill.
 const RequestIsland = ({clock, onOpenRequest, floating = false, hidden = false}) => {
 	const requests = useRequestProgress(true);
 	const visible = visibleRequests(requests, 'capsule');
@@ -76,57 +75,48 @@ const RequestIsland = ({clock, onOpenRequest, floating = false, hidden = false})
 	const reachable = listed.length > 0;
 	const panel = <RequestPanel open={panelOpen && reachable} requests={listed} onClose={handleClose} onPick={handlePick} />;
 
-	if (!summary) {
-		if (!clock && !reachable) return null;
-		const dot = reachable ? <div className={css.dot} /> : null;
-		if (floating) {
-			const clockCls = `${css.capsule} ${css.floating} ${css.clockCapsule} ${hidden ? css.floatingHidden : ''}`;
-			if (!reachable) return <div className={clockCls}><div className={css.clock}>{clock}</div></div>;
-			return (
-				<>
-					<SpottableDiv className={`${clockCls} ${css.interactive}`} onClick={handleClick} onKeyDown={handleKeyDown} spotlightId="request-capsule" spotlightDisabled={hidden}>
-						{dot}
-						{clock ? <div className={css.clock}>{clock}</div> : null}
-					</SpottableDiv>
-					{panel}
-				</>
-			);
-		}
-		if (!reachable) return <div className={css.clockOnly}>{clock}</div>;
-		return (
+	// The clock keeps a pill of its own whose width never changes with the digits; the requests
+	// get a second pill to its left, drawn the same way, that comes and goes without moving it.
+	const clockNode = clock ? (
+		floating
+			? <div className={`${css.capsule} ${css.clockCapsule}`}><div className={css.clock}>{clock}</div></div>
+			: <div className={`${css.clockOnly} ${css.clock}`}>{clock}</div>
+	) : null;
+
+	let requestsNode = null;
+	if (summary) {
+		requestsNode = (
 			<>
-				<SpottableDiv className={`${css.capsule} ${css.clockCapsule}`} onClick={handleClick} spotlightId="navbar-requests">
-					{dot}
-					{clock ? <div className={css.clock}>{clock}</div> : null}
-				</SpottableDiv>
-				{panel}
+				<RingStack visible={visible} />
+				<div className={css.text}>
+					<div className={css.title}>{summary.title}</div>
+					<div className={css.line}>{summary.line}</div>
+				</div>
 			</>
 		);
+	} else if (reachable) {
+		// After the capsule's hour: a small pill with just the newest finished ring.
+		requestsNode = <RingStack visible={listed.slice(0, 1)} />;
 	}
 
-	const body = (
-		<>
-			<RingStack visible={visible} />
-			<div className={css.text}>
-				<div className={css.title}>{summary.title}</div>
-				<div className={css.line}>{summary.line}</div>
-			</div>
-			{clock ? <div className={css.divider} /> : null}
-			{clock ? <div className={css.clock}>{clock}</div> : null}
-		</>
-	);
-	const cls = floating ? `${css.capsule} ${css.floating} ${css.interactive} ${hidden ? css.floatingHidden : ''}` : css.capsule;
+	if (!requestsNode && !clockNode) return null;
+	const pill = requestsNode ? (
+		<SpottableDiv
+			className={`${css.capsule} ${css.requestsPill} ${summary ? '' : css.compact}`}
+			onClick={handleClick}
+			onKeyDown={handleKeyDown}
+			spotlightId={floating ? 'request-capsule' : 'navbar-requests'}
+			spotlightDisabled={hidden}
+		>
+			{requestsNode}
+		</SpottableDiv>
+	) : null;
 	return (
 		<>
-			<SpottableDiv
-				className={cls}
-				onClick={handleClick}
-				onKeyDown={handleKeyDown}
-				spotlightId={floating ? 'request-capsule' : 'navbar-requests'}
-				spotlightDisabled={hidden}
-			>
-				{body}
-			</SpottableDiv>
+			<div className={`${css.pair} ${floating ? css.floating : ''} ${floating && hidden ? css.floatingHidden : ''}`}>
+				{pill}
+				{clockNode}
+			</div>
 			{panel}
 		</>
 	);
