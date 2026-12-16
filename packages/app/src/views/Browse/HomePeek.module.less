@@ -317,3 +317,163 @@
 	background: #2f3440;
 }
 
+
+// Awards (local build). The laurel is an inline SVG so it needs no font or image request.
+.laurel {
+	display: inline-block;
+	width: 1.05em;
+	height: 1.05em;
+	margin-right: 0.35em;
+	vertical-align: -0.16em;
+	background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill='%23e8b84a' d='M7 3h10v2h3v3a4 4 0 0 1-4 4h-.3A5 5 0 0 1 13 14.9V17h3v2H8v-2h3v-2.1A5 5 0 0 1 8.3 12H8a4 4 0 0 1-4-4V5h3V3zm0 4H6v1a2 2 0 0 0 1.2 1.8A5 5 0 0 1 7 9V7zm10 0v2c0 .3 0 .5-.2.8A2 2 0 0 0 18 8V7h-1zM6 20h12v1H6z'/></svg>") center/contain no-repeat;
+}
+
+.awardLine {
+	margin-top: 4px;
+	font-size: 16px;
+	font-weight: 700;
+	color: #f1d48a;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+.awardInline {
+	color: #f1d48a;
+	font-weight: 700;
+}
+
+.awardBadge {
+	position: absolute;
+	top: 14px;
+	left: 14px;
+	max-width: 80%;
+	padding: 5px 12px 5px 9px;
+	border-radius: 14px;
+	background: rgba(10, 10, 12, 0.72);
+	box-shadow: inset 0 0 0 1px rgba(232, 184, 74, 0.55);
+	font-size: 15px;
+	font-weight: 700;
+	color: #f1d48a;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+.drawerAwards {
+	margin-top: 10px;
+}
+
+.drawerAwardsMain {
+	font-size: 21px;
+	font-weight: 700;
+	color: #f1d48a;
+}
+
+.drawerAwardsSub {
+	margin-top: 3px;
+	padding-left: 1.4em;
+	font-size: 18px;
+	color: #c9b98f;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+.drawerOverviewShort {
+	max-height: 61px;
+}
+
+.awardPanel {
+	position: absolute;
+	right: 48px;
+	bottom: 40px;
+	width: 520px;
+	padding: 18px 22px;
+	border-radius: 16px;
+	background: rgba(8, 9, 12, 0.78);
+	box-shadow: inset 0 0 0 1px rgba(232, 184, 74, 0.35);
+}
+
+.awardPanelHead {
+	font-size: 20px;
+	font-weight: 800;
+	color: #f1d48a;
+	margin-bottom: 8px;
+}
+
+.awardPanelRow {
+	display: -webkit-flex;
+	display: flex;
+	font-size: 17px;
+	line-height: 1.5;
+	color: #e3e5ea;
+}
+
+.awardPanelCer {
+	-webkit-flex: none;
+	flex: none;
+	width: 175px;
+	color: #9aa0ab;
+}
+
+.awardPanelList {
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+.awardPanelNom {
+	color: #9aa0ab;
+}
+
+// Award seal (drawer 'selo' and title page): two laurel branches around the award, Netflix style.
+.seal {
+	display: inline-flex;
+	align-items: center;
+	height: 72px;
+	margin-bottom: 6px;
+	color: #e6c66e;
+	text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
+}
+.sealWreath {
+	width: 34px;
+	height: 70px;
+	flex: none;
+	background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%228%208%2052%20104%22%3E%3Cg%20fill%3D%22%23d9b45a%22%3E%3Cpath%20d%3D%22M49.6%2C98.6%20A40%2C40%200%200%201%2049.6%2C21.4%22%20fill%3D%22none%22%20stroke%3D%22%23d9b45a%22%20stroke-width%3D%221.6%22/%3E%3Cpath%20d%3D%22M0%2C-10%20C4.2%2C-4%204.2%2C4%200%2C10%20C-4.2%2C4%20-4.2%2C-4%200%2C-10Z%22%20transform%3D%22translate%2842.4%20103.6%29%20rotate%28-196%29%22/%3E%3Cpath%20d%3D%22M0%2C-10%20C4.2%2C-4%204.2%2C4%200%2C10%20C-4.2%2C4%20-4.2%2C-4%200%2C-10Z%22%20transform%3D%22translate%2847.6%2090.6%29%20rotate%28-120%29%22/%3E%3Cpath%20d%3D%22M0%2C-10%20C4.2%2C-4%204.2%2C4%200%2C10%20C-4.2%2C4%20-4.2%2C-4%200%2C-10Z%22%20transform%3D%22translate%2827.9%2094.4%29%20rotate%28-175%29%22/%3E%3Cpath%20d%3D%22M0%2C-10%20C4.2%2C-4%204.2%2C4%200%2C10%20C-4.2%2C4%20-4.2%2C-4%200%2C-10Z%22%20transform%3D%22translate%2837.5%2084.1%29%20rotate%28-99%29%22/%3E%3Cpath%20d%3D%22M0%2C-10%20C4.2%2C-4%204.2%2C4%200%2C10%20C-4.2%2C4%20-4.2%2C-4%200%2C-10Z%22%20transform%3D%22translate%2817.8%2080.6%29%20rotate%28-154%29%22/%3E%3Cpath%20d%3D%22M0%2C-10%20C4.2%2C-4%204.2%2C4%200%2C10%20C-4.2%2C4%20-4.2%2C-4%200%2C-10Z%22%20transform%3D%22translate%2830.3%2074.5%29%20rotate%28-78%29%22/%3E%3Cpath%20d%3D%22M0%2C-10%20C4.2%2C-4%204.2%2C4%200%2C10%20C-4.2%2C4%20-4.2%2C-4%200%2C-10Z%22%20transform%3D%22translate%2813.2%2064.1%29%20rotate%28-133%29%22/%3E%3Cpath%20d%3D%22M0%2C-10%20C4.2%2C-4%204.2%2C4%200%2C10%20C-4.2%2C4%20-4.2%2C-4%200%2C-10Z%22%20transform%3D%22translate%2827.1%2062.9%29%20rotate%28-57%29%22/%3E%3Cpath%20d%3D%22M0%2C-10%20C4.2%2C-4%204.2%2C4%200%2C10%20C-4.2%2C4%20-4.2%2C-4%200%2C-10Z%22%20transform%3D%22translate%2814.8%2047.0%29%20rotate%28-112%29%22/%3E%3Cpath%20d%3D%22M0%2C-10%20C4.2%2C-4%204.2%2C4%200%2C10%20C-4.2%2C4%20-4.2%2C-4%200%2C-10Z%22%20transform%3D%22translate%2828.3%2050.9%29%20rotate%28-36%29%22/%3E%3Cpath%20d%3D%22M0%2C-10%20C4.2%2C-4%204.2%2C4%200%2C10%20C-4.2%2C4%20-4.2%2C-4%200%2C-10Z%22%20transform%3D%22translate%2822.5%2031.7%29%20rotate%28-91%29%22/%3E%3Cpath%20d%3D%22M0%2C-10%20C4.2%2C-4%204.2%2C4%200%2C10%20C-4.2%2C4%20-4.2%2C-4%200%2C-10Z%22%20transform%3D%22translate%2833.6%2040.1%29%20rotate%28-15%29%22/%3E%3Cpath%20d%3D%22M0%2C-10%20C4.2%2C-4%204.2%2C4%200%2C10%20C-4.2%2C4%20-4.2%2C-4%200%2C-10Z%22%20transform%3D%22translate%2835.1%2020.1%29%20rotate%28-70%29%22/%3E%3Cpath%20d%3D%22M0%2C-10%20C4.2%2C-4%204.2%2C4%200%2C10%20C-4.2%2C4%20-4.2%2C-4%200%2C-10Z%22%20transform%3D%22translate%2842.5%2032.0%29%20rotate%286%29%22/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
+}
+.sealWreathR { transform: scaleX(-1); }
+.sealText {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	padding: 0 10px;
+	line-height: 1.05;
+	white-space: nowrap;
+}
+.sealTop {
+	font-size: 14px;
+	font-weight: 700;
+	letter-spacing: 2.4px;
+	color: #d8c48f;
+}
+.sealMain {
+	font-size: 25px;
+	font-weight: 800;
+	letter-spacing: 0.3px;
+}
+.sealBig {
+	height: 84px;
+	.sealWreath { width: 40px; height: 80px; }
+	.sealTop { font-size: 17px; letter-spacing: 3px; }
+	.sealMain { font-size: 32px; }
+}
+.drawerInfoSeal .drawerTitle { height: 92px; }
+.sealSub {
+	font-size: 12px;
+	font-weight: 700;
+	letter-spacing: 2px;
+	color: #d8c48f;
+	margin-top: 2px;
+}
+.sealBig .sealSub { font-size: 15px; letter-spacing: 2.6px; }

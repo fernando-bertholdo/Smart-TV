@@ -48,6 +48,7 @@ import {collectionPlaylistItems} from './collectionPlaylist';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import NouveauSortDialog from './nouveau/sections/NouveauSortDialog';
 
+import {DetailAwardSeal, DetailAwardsTab, useTitleAwards} from './DetailAwards';
 import css from './ModernDetailContent.module.less';
 import sectionsCss from './nouveau/sections/NouveauSections.module.less';
 
@@ -358,6 +359,8 @@ const ModernDetailContent = (props) => {
 	// switched off counts as one with nothing in it, so its tab goes the same way.
 	const {parts: additionalParts, others: otherExtras} = useMemo(() => splitAdditionalParts(extras), [extras]);
 
+	const titleAwards = useTitleAwards(isPerson ? null : item);
+	const hasAwardsTab = !!(titleAwards.full && titleAwards.full.groups && titleAwards.full.groups.length);
 	const tabs = useMemo(() => {
 		const list = [];
 		if (isSeries && seasons.length) list.push({id: 'seasons', label: $L('Seasons')});
@@ -370,6 +373,7 @@ const ModernDetailContent = (props) => {
 		if (isMusicArtist && artistAlbums.length) list.push({id: 'albums', label: $L('Albums')});
 		if (isBoxSet && collectionItems.length) list.push({id: 'items', label: $L('Items')});
 		if (bookSeriesItem) list.push({id: 'books', label: $L('Books')});
+		if (hasAwardsTab) list.push({id: 'awards', label: 'Prêmios'});
 		if (cast.length) list.push({id: 'cast', label: $L('Cast')});
 		if (crew.length) list.push({id: 'crew', label: $L('Crew')});
 		if (studios?.length) list.push({id: 'studios', label: $L('Studios')});
@@ -384,7 +388,7 @@ const ModernDetailContent = (props) => {
 		if (reviews.length) list.push({id: 'reviews', label: $L('Reviews')});
 		if (seerr.hasTabContent) list.push({id: 'seerr', label: seerr.displayName});
 		return list;
-	}, [isSeries, seasons.length, listsEpisodes, episodes.length, isPerson, personMovies.length, personSeries.length, isAlbum, isPlaylist, albumTracks.length, isMusicArtist, artistAlbums.length, isBoxSet, showsSection, collectionItems.length, collectionSections.length, collectionTabLabel, cast.length, crew.length, studios, chapters, additionalParts.length, otherExtras.length, showsDetails, similar.length, reviews.length, seerr.hasTabContent, seerr.displayName, bookSeriesItem]);
+	}, [isSeries, seasons.length, listsEpisodes, episodes.length, isPerson, personMovies.length, personSeries.length, isAlbum, isPlaylist, albumTracks.length, isMusicArtist, artistAlbums.length, isBoxSet, showsSection, collectionItems.length, collectionSections.length, collectionTabLabel, cast.length, crew.length, studios, chapters, additionalParts.length, otherExtras.length, showsDetails, similar.length, reviews.length, seerr.hasTabContent, seerr.displayName, bookSeriesItem, hasAwardsTab]);
 
 	const [activeTab, setActiveTab] = useState(null);
 	// Expanded Tabs on keeps the first tab open and lets focus follow selection.
@@ -737,6 +741,8 @@ const ModernDetailContent = (props) => {
 						<ReviewCards reviews={reviews} onSelect={onSelectReview} />
 					</RowContainer>
 				);
+			case 'awards':
+				return <DetailAwardsTab full={titleAwards.full} />;
 			case 'cast':
 				return renderPeople(cast);
 			case 'crew':
@@ -806,6 +812,7 @@ const ModernDetailContent = (props) => {
 	const renderTitleBlock = () => (
 		<>
 			{isPerson && posterUrl && <img className={css.personAvatar} src={posterUrl} alt="" />}
+			{!isPerson && <DetailAwardSeal awards={titleAwards.short} />}
 			{heroTitle()}
 			{personBorn()}
 			<DetailMetaRow {...props} playlistTracks={displayedPlaylistTracks} />

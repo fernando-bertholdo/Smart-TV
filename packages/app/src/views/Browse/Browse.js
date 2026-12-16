@@ -43,6 +43,7 @@ import useExternalRows from './useExternalRows';
 import useMediaPreview from './useMediaPreview';
 import useHomePeek from './useHomePeek';
 import {PeekCard, PeekDrawer} from './HomePeek';
+import {requestAwards} from '../../services/premios';
 import {mediaPreviewMode} from '../../utils/mediaPreviewMode';
 import {arrivalsSince, markArrivalOpened, withArrivals} from '../../utils/homeArrivals';
 import {buildBrowseRows, sameRowList} from './buildBrowseRows';
@@ -323,6 +324,12 @@ const Browse = ({
 	// The rows can come back from a cache built before the watched state last moved, so what's
 	// known now is laid over them rather than fetched again.
 	const dataRows = useUserDataRows(builtRows);
+	// Awards for every title the rows show, asked once in a batch so the peek has them at hand.
+	useEffect(() => {
+		if (!peekEnabled || !Array.isArray(dataRows)) return;
+		const t = setTimeout(() => dataRows.forEach((row) => requestAwards(row && row.items)), 1500);
+		return () => clearTimeout(t);
+	}, [dataRows, peekEnabled]);
 	// Watch Parties lead the rows while any exist, except on Silo, which has no list of them.
 	const {joinGroup: joinSyncPlayGroup, openDialog: openSyncPlayDialog} = useSyncPlay();
 	const {row: partyRow, alert: partyAlert} = useWatchPartyHomeRow({
