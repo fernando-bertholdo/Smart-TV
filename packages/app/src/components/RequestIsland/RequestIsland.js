@@ -34,6 +34,7 @@ const RingStack = ({visible}) => {
 					style={{zIndex: STACK - i}}
 				/>
 			))}
+			{visible.length > STACK ? <div className={css.more}>{`+${visible.length - STACK}`}</div> : null}
 		</div>
 	);
 };
@@ -45,12 +46,13 @@ const RingStack = ({visible}) => {
 // (floating); Up from the top of Home reaches the requests pill.
 const RequestIsland = ({clock, onOpenRequest, floating = false, hidden = false}) => {
 	const requests = useRequestProgress(true);
-	const visible = visibleRequests(requests, 'capsule');
 	const listed = visibleRequests(requests, 'row');
+	// Words for the first hour after something finished; the rings are always all the list has.
+	const fresh = visibleRequests(requests, 'capsule').length > 0;
 	const [panelOpen, setPanelOpen] = useState(false);
 	const [place, setPlace] = useState();
 	const pairRef = useRef(null);
-	const lone = visible.length === 1 && listed.length === 1 ? visible[0] : null;
+	const lone = fresh && listed.length === 1 ? listed[0] : null;
 
 	const handleClick = useCallback(() => {
 		if (lone) onOpenRequest?.(lone);
@@ -77,7 +79,7 @@ const RequestIsland = ({clock, onOpenRequest, floating = false, hidden = false})
 		}
 	}, [floating]);
 
-	const summary = summaryOf(visible);
+	const summary = fresh || panelOpen ? summaryOf(listed) : null;
 	const reachable = listed.length > 0;
 	const panel = <RequestPanel open={panelOpen && reachable} place={place} requests={listed} onClose={handleClose} onPick={handlePick} />;
 
@@ -93,7 +95,7 @@ const RequestIsland = ({clock, onOpenRequest, floating = false, hidden = false})
 	if (summary) {
 		requestsNode = (
 			<>
-				<RingStack visible={visible} />
+				<RingStack visible={listed} />
 				<div className={css.text}>
 					<div className={css.title}>{summary.title}</div>
 					<div className={css.line}>{summary.line}</div>
@@ -101,8 +103,8 @@ const RequestIsland = ({clock, onOpenRequest, floating = false, hidden = false})
 			</>
 		);
 	} else if (reachable) {
-		// After the capsule's hour: a small pill with just the newest finished ring.
-		requestsNode = <RingStack visible={listed.slice(0, 1)} />;
+		// After the capsule's hour: a small pill with just the finished rings.
+		requestsNode = <RingStack visible={listed} />;
 	}
 
 	if (!requestsNode && !clockNode) return null;
