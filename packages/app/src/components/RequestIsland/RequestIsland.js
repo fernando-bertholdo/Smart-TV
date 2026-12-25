@@ -39,7 +39,7 @@ const RingStack = ({visible}) => {
 
 // Local build: the requests pill beside the clock. One request shows its ring, title and step;
 // several stack their rings under a count ("3 a caminho"). OK opens the title when there is one,
-// or the "Seus pedidos" list. After the first hour a finished request shrinks to a small pill with
+// or the "Pedidos" list. After the first hour a finished request shrinks to a small pill with
 // just its ring, for up to a day. With the left sidebar both pills float in the top right corner
 // (floating); Up from the top of Home reaches the requests pill.
 const RequestIsland = ({clock, onOpenRequest, floating = false, hidden = false}) => {

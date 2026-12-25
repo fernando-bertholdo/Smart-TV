@@ -1,14 +1,16 @@
 import {memo} from 'react';
 
-import {STAGE_COLORS, fractionOf, posterOf} from '../../services/requestProgress';
+import {colorOf, fractionOf, isMeasured, posterOf} from '../../services/requestProgress';
 
 import css from './RequestIsland.module.less';
 
 const RING = 2 * Math.PI * 21;
-// The ring around a request's poster: it fills as the request moves through its steps and takes
-// the colour of the step it is on. A finished request shows a check.
+// The ring around a request's poster, in the colour of the step it is on. It fills only with what
+// is known (finished steps, a measured download); otherwise it shows dashes all round, meaning
+// something is going on. A finished request shows a check.
 export const RequestRing = memo(({request, size = 52, showPoster = true, className, style}) => {
-	const color = STAGE_COLORS[request.etapa] || STAGE_COLORS.pedido;
+	const color = colorOf(request);
+	const measured = isMeasured(request);
 	const done = request.etapa === 'pronto';
 	const poster = showPoster ? posterOf(request) : null;
 	return (
@@ -22,7 +24,7 @@ export const RequestRing = memo(({request, size = 52, showPoster = true, classNa
 					cy="24"
 					r="21"
 					className={css.ringValue}
-					style={{stroke: color, strokeDasharray: `${RING * fractionOf(request)} ${RING}`}}
+					style={{stroke: color, strokeDasharray: measured ? `${RING * fractionOf(request)} ${RING}` : `${RING / 32} ${RING / 32}`}}
 				/>
 			</svg>
 		</div>

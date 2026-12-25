@@ -1,11 +1,7 @@
 // Local build: the words the request capsule and its banners use, apart from the drawing.
-import {isOpen, stageShort, stepOf, titleOf} from '../../services/requestProgress';
+import {isOpen, lineOf, stageShort, titleOf} from '../../services/requestProgress';
 
-export const requestLine = (r) => {
-	if (r.etapa === 'pronto') return 'Pronto · Assistir';
-	const step = stepOf(r);
-	return step ? `${stageShort(r.etapa)} · ${step}` : stageShort(r.etapa);
-};
+export const requestLine = (r) => lineOf(r);
 
 // Series the homelab counts episode by episode carry how many have arrived.
 export const episodesOf = (r) => {
@@ -67,7 +63,7 @@ export const requestNotice = (events) => {
 		if (subtitleArrived) body = 'Legenda em português pronta';
 		else if (request.etapa === 'pronto') body = 'Pronto para assistir';
 		else if (eps) body = `${eps.done} de ${eps.total} episódios`;
-		else if (request.texto) body = `${request.texto}${request.detalhe ? ` · ${request.detalhe}` : ''}`;
+		else if (request.detalhe) body = `${requestLine(request)} · ${request.detalhe}`;
 		return {key, title: titleOf(request), body};
 	}
 	const reqs = list.map((e) => e.request);

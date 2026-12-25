@@ -1,8 +1,9 @@
 // Local build (fork only): how the viewer's media requests are moving through the homelab.
 //
 // The homelab runs a small companion API next to Jellyfin (port 8097) that sums up each Seerr
-// request as one of a few plain steps: requested, looking for the best version, preparing, in the
-// library, ready. This module asks it now and then, remembers what it saw, and tells listeners
+// request as one of three plain steps: in the queue, being prepared, ready. While preparing it says
+// what is really happening (looking for a version, downloading, adding to the library), and a
+// percentage only when one was measured. This module asks it now and then, remembers what it saw, and tells listeners
 // when a request moves to another step. Servers without the companion answer 404 and are never
 // asked again; anything else that goes wrong is simply retried on the next round.
 import {api, getApiKey, getServerUrl, getServerType, getUserId} from './jellyfinApi';
@@ -15,27 +16,49 @@ const IDLE_MS = 2 * 60 * 1000;
 // does: briefly in the capsule, a day in the "On the way" row.
 export const READY_MS = {capsule: 60 * 60 * 1000, row: 24 * 60 * 60 * 1000};
 
-export const STAGES = ['pedido', 'busca', 'preparo', 'biblioteca', 'pronto'];
-const OPEN = new Set(['pedido', 'busca', 'preparo', 'biblioteca']);
+export const STAGES = ['fila', 'preparo', 'pronto'];
+const OPEN = new Set(['fila', 'preparo']);
 
 const SHORT = {
-	pedido: 'Pedido',
-	busca: 'Procurando',
+	fila: 'Na fila',
 	preparo: 'Preparando',
-	biblioteca: 'Chegando',
 	pronto: 'Pronto',
 	atencao: 'Precisa de atenção',
 	em_breve: 'Em breve'
 };
 
+const PASSO = {
+	procurando: 'Procurando uma versão',
+	baixando: 'Baixando na nuvem',
+	biblioteca: 'Adicionando à biblioteca'
+};
+
 export const STAGE_COLORS = {
-	pedido: '#9AA3B2',
-	busca: '#4F8CFF',
-	preparo: '#F0A030',
-	biblioteca: '#A97CFF',
+	fila: '#8FA6C8',
+	preparo: '#4F8CFF',
 	pronto: '#34C759',
 	atencao: '#E5883A',
 	em_breve: '#9AA3B2'
+};
+const SLOW_COLOR = '#FFCC66';
+
+// Older servers sent five finer steps (and called an item merely queued "busca"); newer ones send
+// "fase" with the three steps. Both end up as the three, with progresso as 0..1 or null.
+const OLD = {pedido: 'fila', busca: 'fila', preparo: 'preparo', biblioteca: 'preparo'};
+export const normalize = (r) => {
+	const h = r.horarios || {};
+	const etapa = r.fase || OLD[r.etapa] || r.etapa;
+	const p = r.fase && typeof r.progresso === 'number' ? Math.min(1, Math.max(0, r.progresso)) : null;
+	return {
+		...r,
+		etapa,
+		passo: r.passo || (r.etapa === 'biblioteca' ? 'biblioteca' : null),
+		progresso: p,
+		lento: Boolean(r.lento),
+		versao: r.versao || null,
+		pedidoEm: h.pedido || null,
+		desde: {fila: h.fila || h.busca || h.pedido || null, preparo: h.preparo || h.biblioteca || null, pronto: h.pronto || null}
+	};
 };
 
 let requests = [];
@@ -70,17 +93,50 @@ const readyAt = (r) => {
 	return t ? new Date(t).getTime() : 0;
 };
 
-export const stepOf = (r) => {
-	const i = STAGES.indexOf(r.etapa);
-	return i > 0 && r.etapa !== 'pronto' ? `${i} de ${STAGES.length - 1}` : '';
-};
+export const colorOf = (r) => (r.lento && isOpen(r) ? SLOW_COLOR : STAGE_COLORS[r.etapa] || STAGE_COLORS.fila);
 
+// Done, or a download that was measured. Otherwise rings and bars show that something is going on,
+// not how much.
+export const isMeasured = (r) => r.etapa === 'pronto' || typeof r.progresso === 'number';
+
+// Only what is known: finished steps plus a measured download. Never a guessed middle.
 export const fractionOf = (r) => {
 	if (r.etapa === 'pronto') return 1;
 	const i = Math.max(0, STAGES.indexOf(r.etapa));
-	const step = 1 / (STAGES.length - 1);
-	const inStep = typeof r.progresso === 'number' ? Math.min(1, Math.max(0, r.progresso / 100)) : 0;
-	return Math.min(0.98, i * step + inStep * step);
+	const inStep = typeof r.progresso === 'number' ? r.progresso : 0;
+	return Math.min(0.98, (i + inStep) / (STAGES.length - 1));
+};
+
+export const hhmm = (t) => {
+	const d = t ? new Date(t) : null;
+	return d && !isNaN(d) ? `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` : '';
+};
+
+// "agora", "há 5 min", "há 1 h 10 min".
+export const agoOf = (t, now = Date.now()) => {
+	if (!t) return '';
+	const m = Math.floor((now - new Date(t).getTime()) / 60000);
+	if (isNaN(m)) return '';
+	if (m < 1) return 'agora';
+	if (m < 60) return `há ${m} min`;
+	const rest = m % 60;
+	return rest ? `há ${Math.floor(m / 60)} h ${rest} min` : `há ${Math.floor(m / 60)} h`;
+};
+
+// What is happening right now, in a few words: "Na fila · há 5 min", "Baixando na nuvem · 42%",
+// "Adicionando à biblioteca", "Pronto · Assistir".
+export const lineOf = (r, now = Date.now()) => {
+	if (r.etapa === 'pronto') return 'Pronto · Assistir';
+	if (r.etapa === 'fila') {
+		const ago = agoOf(r.desde?.fila, now);
+		if (!ago) return 'Na fila';
+		return r.lento ? `Na fila ${ago}` : `Na fila · ${ago}`;
+	}
+	if (r.etapa === 'preparo') {
+		const pct = typeof r.progresso === 'number' ? ` · ${Math.round(r.progresso * 100)}%` : '';
+		return `${PASSO[r.passo] || 'Preparando'}${pct}`;
+	}
+	return r.texto || SHORT[r.etapa] || r.etapa;
 };
 
 const artKey = (r) => `${r.tipo === 'tv' ? 'tv' : 'movie'}:${r.tmdb}`;
@@ -110,7 +166,7 @@ export const artFor = (r) => {
 	return null;
 };
 
-export const titleOf = (r) => artFor(r)?.title || r.titulo || 'Seu pedido';
+export const titleOf = (r) => artFor(r)?.title || r.titulo || 'Pedido';
 export const posterOf = (r) => artFor(r)?.poster || null;
 
 // Library copies the viewer has started (played, or with a resume point), by Jellyfin id.
@@ -192,8 +248,12 @@ const baseUrl = () => {
 	}
 };
 
-const apply = (list) => {
-	const before = requests.map((r) => `${r.pedido_id}${r.etapa}${r.progresso}${r.legenda_ptbr}`).join('|');
+// The minute counts for open requests too, so "há 5 min" keeps up.
+const keyOf = (r) => `${r.pedido_id}${r.etapa}${r.passo}${r.progresso}${r.lento}${r.versao}${r.legenda_ptbr}${isOpen(r) ? new Date().getMinutes() : ''}`;
+
+const apply = (raw) => {
+	const list = raw.map(normalize);
+	const before = requests.map(keyOf).join('|');
 	requests = list;
 	for (const r of list) {
 		const prev = seen.get(r.pedido_id);
@@ -207,7 +267,7 @@ const apply = (list) => {
 		if (event) eventListeners.forEach((fn) => fn(event));
 	}
 	seeded = true;
-	const after = list.map((r) => `${r.pedido_id}${r.etapa}${r.progresso}${r.legenda_ptbr}`).join('|');
+	const after = list.map(keyOf).join('|');
 	// A finished request can also leave view just because time passed.
 	const shown = ['capsule', 'row'].map((k) => visibleRequests(list, k).map((r) => r.pedido_id).join(',')).join('|');
 	if (before !== after || shown !== lastShown) emit();

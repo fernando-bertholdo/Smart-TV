@@ -17,12 +17,13 @@ const r = (id, etapa, titulo, tipo = 'movie', extra = {}) => ({pedido_id: id, tm
 
 describe('request capsule summary', () => {
 	test('a lone request shows its title and step', () => {
-		expect(summaryOf([r('1', 'preparo', 'Paprika')])).toEqual({title: 'Paprika', line: 'Preparando · 2 de 4'});
+		expect(summaryOf([r('1', 'preparo', 'Paprika')])).toEqual({title: 'Paprika', line: 'Preparando'});
+		expect(summaryOf([r('1', 'preparo', 'Paprika', 'movie', {passo: 'baixando', progresso: 0.42})]).line).toBe('Baixando na nuvem · 42%');
 		expect(summaryOf([r('1', 'pronto', 'Paprika')])).toEqual({title: 'Paprika', line: 'Pronto para assistir'});
 	});
 
 	test('several count the open ones and name the one moving', () => {
-		const s = summaryOf([r('1', 'preparo', 'Paprika'), r('2', 'busca', 'Ruptura', 'show'), r('3', 'pronto', 'Chihiro')]);
+		const s = summaryOf([r('1', 'preparo', 'Paprika'), r('2', 'fila', 'Ruptura', 'show'), r('3', 'pronto', 'Chihiro')]);
 		expect(s).toEqual({title: '2 a caminho', line: '1 pronto · Paprika preparando'});
 	});
 
@@ -31,7 +32,7 @@ describe('request capsule summary', () => {
 	});
 
 	test('series with episode counts show them', () => {
-		expect(summaryOf([r('1', 'biblioteca', 'Ruptura', 'show', {episodios: {prontos: 3, total: 9}})]).line).toBe('3 de 9 episódios');
+		expect(summaryOf([r('1', 'preparo', 'Ruptura', 'show', {episodios: {prontos: 3, total: 9}})]).line).toBe('3 de 9 episódios');
 	});
 });
 

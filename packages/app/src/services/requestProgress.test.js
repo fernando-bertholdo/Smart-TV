@@ -46,7 +46,7 @@ describe('request progress', () => {
 		answer([req('pronto')]);
 		await rp.refresh();
 		expect(events).toHaveLength(1);
-		expect(events[0].previous).toBe('busca');
+		expect(events[0].previous).toBe('fila');
 		off();
 	});
 
@@ -58,9 +58,18 @@ describe('request progress', () => {
 	});
 
 	test('steps, fill and the Seerr title in the viewer language', async () => {
-		const r = req('preparo', {progresso: 50});
-		expect(rp.stepOf(r)).toBe('2 de 4');
-		expect(rp.fractionOf(r)).toBeCloseTo(0.625);
+		const ago = (h) => new Date(Date.now() - h * 3600 * 1000).toISOString();
+		const r = rp.normalize(req('busca', {fase: 'preparo', passo: 'baixando', progresso: 0.5}));
+		expect(r.etapa).toBe('preparo');
+		expect(rp.fractionOf(r)).toBeCloseTo(0.75);
+		expect(rp.lineOf(r)).toBe('Baixando na nuvem · 50%');
+		// an old server's "busca" was only the queue: no search claimed, no guessed fill
+		const old = rp.normalize(req('busca', {progresso: 50, horarios: {pedido: ago(0.1), busca: ago(0.08)}}));
+		expect(old.etapa).toBe('fila');
+		expect(rp.isMeasured(old)).toBe(false);
+		expect(rp.fractionOf(old)).toBe(0);
+		expect(rp.lineOf(old)).toBe('Na fila · há 4 min');
+		expect(rp.lineOf({...old, lento: true})).toBe('Na fila há 4 min');
 		rp.artFor(r);
 		for (let i = 0; i < 10; i++) await Promise.resolve(); // eslint-disable-line no-await-in-loop
 		expect(rp.titleOf(r)).toBe('Devoradores de Estrelas');
@@ -80,7 +89,7 @@ describe('request progress', () => {
 		expect(rp.visibleRequests([old], 'row')).toHaveLength(1);
 		const older = req('pronto', {horarios: {pronto: hoursAgo(25)}});
 		expect(rp.visibleRequests([older], 'row')).toHaveLength(0);
-		expect(rp.visibleRequests([req('busca')], 'capsule')).toHaveLength(1);
+		expect(rp.visibleRequests([req('fila')], 'capsule')).toHaveLength(1);
 	});
 
 	test('a finished request leaves both once the viewer starts watching it', async () => {

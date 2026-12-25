@@ -2228,7 +2228,7 @@ const AppContent = (props) => {
 		handleSelectItem(seerrDetailStub(normalized));
 	}, [handleSelectItem]);
 
-	// Local build: the request capsule and its "Seus pedidos" list open the title they show.
+	// Local build: the request capsule and its "Pedidos" list open the title they show.
 	const handleOpenRequest = useCallback((request) => {
 		handleSelectSeerrItem(selectionFor(request));
 	}, [handleSelectSeerrItem]);
