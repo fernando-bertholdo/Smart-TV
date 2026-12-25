@@ -44,6 +44,8 @@ import {collectionQueue, collectionPlayTarget} from '../../utils/collectionPlayb
 
 import {isSeerrOnlyItem, libraryIdOf, personRouteFor} from '../../utils/seerrTarget';
 import {buildSeerrDetailItem} from '../../utils/seerrDetailItem';
+import useQualityChips from '../../hooks/useQualityChips';
+import {qualityBadges} from '../../components/QualityChips/QualityChips';
 import {COLLECTION_ITEM_TYPES, IDENTIFIABLE_TYPES, getMediaBadges, seriesThumbUrl, shuffleArray, splitCastAndCrew} from './detailsMedia';
 import {orderItemsByIds} from './collectionPlaylist';
 import useDetailsItem from './useDetailsItem';
@@ -219,6 +221,9 @@ const Details = ({
 		[seerrOnly, seerr.details, seerr.mediaType]
 	);
 	const item = seerrOnly ? seerrItem : data.item;
+	// Fork: a film outside the library starts looking up its versions as the page opens, and its
+	// row of technical chips shows that, then the best version it could arrive in.
+	const seerrQuality = useQualityChips(seerrOnly ? initialItem : null, {enabled: seerrOnly});
 
 	// Silo, or Moonbase unless Jellyfin is set to start SyncPlay, lets the host pick what a party watches and anyone else
 	// open one by picking, but only from the signed-in server, since the party is that server's.
@@ -1223,7 +1228,9 @@ const Details = ({
 	// know the setting. A container is left without a size, since its own is the
 	// sum of its children.
 	const showTech = Boolean(settings.detailShowTechnicalDetails);
-	const techBadges = showTech ? getMediaBadges(item, selectedVersionIndex) : [];
+	const techBadges = seerrOnly
+		? qualityBadges(seerrQuality)
+		: (showTech ? getMediaBadges(item, selectedVersionIndex) : []);
 	const techSize = showTech && item.Type !== 'Series' && item.Type !== 'Season'
 		? formatFileSize(mediaSource?.Size)
 		: null;

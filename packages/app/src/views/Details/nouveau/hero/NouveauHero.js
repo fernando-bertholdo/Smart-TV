@@ -130,7 +130,7 @@ const NouveauHero = (props) => {
 			<IncompleteDetailLine itemId={item.Id} clockDisplay={settings.clockDisplay} />
 			{(techBadges.length > 0 || techSize) && (
 				<div className={css.tech}>
-					{techBadges.map((badge, i) => <span key={i} className={css.techChip}>{badge.label}</span>)}
+					{techBadges.map((badge, i) => <span key={i} className={`${css.techChip} ${badge.className || ''}`}>{badge.label}</span>)}
 					{techSize && <span className={css.techChip}>{techSize}</span>}
 				</div>
 			)}

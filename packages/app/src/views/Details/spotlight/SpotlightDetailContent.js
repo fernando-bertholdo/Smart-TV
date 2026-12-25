@@ -415,7 +415,7 @@ const SpotlightDetailContent = (props) => {
 					{hasTech && !isPerson && (
 						<div className={css.techRow}>
 							{techSize && <span className={css.techSize}>{techSize}</span>}
-							{techBadges.map((badge, i) => <span key={i} className={css.techChip}>{badge.label}</span>)}
+							{techBadges.map((badge, i) => <span key={i} className={`${css.techChip} ${badge.className || ''}`}>{badge.label}</span>)}
 						</div>
 					)}
 					{!isPerson && <RatingsRow item={item} serverUrl={effectiveServerUrl} pluginEnabled={isMdblistEnabled(settings)} />}

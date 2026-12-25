@@ -223,7 +223,7 @@ const ClassicDetailScreen = ({
 						{techBadges.length > 0 && (
 							<div className={css.infoBadges}>
 								{techBadges.map((badge, i) => (
-									<span key={i} className={`${css.badge} ${css[badge.type]}`}>{badge.label}</span>
+									<span key={i} className={`${css.badge} ${css[badge.type]} ${badge.className || ''}`}>{badge.label}</span>
 								))}
 							</div>
 						)}
