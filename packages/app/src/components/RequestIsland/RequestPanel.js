@@ -46,7 +46,7 @@ const Row = memo(({request, first, onPick}) => {
 				) : null}
 			</div>
 			{ready ? <div className={css.watch}>Assistir</div> : null}
-			{request.etapa === 'legenda' ? <div className={`${css.watch} ${css.watchEarly}`}>Assistir sem legenda</div> : null}
+			{request.etapa === 'legenda' ? <div className={`${css.watch} ${css.watchEarly}`}>Assistir</div> : null}
 		</SpottableDiv>
 	);
 });

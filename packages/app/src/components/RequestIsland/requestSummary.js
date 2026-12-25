@@ -30,7 +30,8 @@ export const summaryOf = (visible) => {
 	}
 	const lead = open[0];
 	const eps = episodesOf(lead);
-	const leadLine = eps ? `${titleOf(lead)} ${eps.done}/${eps.total}` : `${titleOf(lead)} ${stageShort(lead.etapa).toLowerCase()}`;
+	// eslint-disable-next-line no-nested-ternary
+	const leadLine = lead.etapa === 'legenda' ? stageShort(lead.etapa) : eps ? `${titleOf(lead)} ${eps.done}/${eps.total}` : `${titleOf(lead)} ${stageShort(lead.etapa).toLowerCase()}`;
 	return {
 		title: [`${open.length} a caminho`, ready.length ? count(ready.length, 'pronto', 'prontos') : null].filter(Boolean).join(' · '),
 		line: leadLine

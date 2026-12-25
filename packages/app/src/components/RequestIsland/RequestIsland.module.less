@@ -204,6 +204,18 @@
 	margin-right: 12px;
 }
 
+// While the list is open the pills span its width, so both edges line up.
+.pairOpen .requestsPill {
+	flex: 1 1 0;
+	min-width: 0;
+	max-width: none;
+}
+
+.pairOpen .text {
+	flex: 1 1 0;
+	max-width: none;
+}
+
 // Just a ring: as tall as the clock's pill and as wide.
 .compact {
 	padding: 0 8px;
@@ -227,6 +239,7 @@
 	width: 680px;
 	max-height: 820px;
 	padding: 24px 0 16px;
+	box-sizing: border-box;
 	border-radius: 28px;
 	background: rgba(20, 22, 28, 0.96);
 	border: 2px solid rgba(255, 255, 255, 0.10);

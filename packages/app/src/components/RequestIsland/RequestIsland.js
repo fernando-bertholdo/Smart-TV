@@ -119,7 +119,11 @@ const RequestIsland = ({clock, onOpenRequest, floating = false, hidden = false})
 	) : null;
 	return (
 		<>
-			<div ref={pairRef} className={`${css.pair} ${floating ? css.floating : ''} ${floating && hidden ? css.floatingHidden : ''}`}>
+			<div
+				ref={pairRef}
+				className={`${css.pair} ${floating ? css.floating : ''} ${floating && hidden ? css.floatingHidden : ''} ${panelOpen ? css.pairOpen : ''}`}
+				style={floating && panelOpen && place ? {width: place.width} : undefined}
+			>
 				{pill}
 				{clockNode}
 			</div>
