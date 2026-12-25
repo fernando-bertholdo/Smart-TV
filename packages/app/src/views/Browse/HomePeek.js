@@ -8,6 +8,8 @@ import {getPerfTier} from '../../utils/perfTier';
 import {KEYS} from '../../utils/keys';
 import {loadPeekStills} from '../../services/peekStills';
 import {STILL_EVERY_MS, STILL_FIRST_MS, episodeLine, peekCaptionLine, peekFacts, peekRating as rating, peekTitle, remainingLine} from './homePeekLayout';
+import QualityChips from '../../components/QualityChips/QualityChips';
+import useQualityChips from '../../hooks/useQualityChips';
 import css from './HomePeek.module.less';
 
 // The peek layer of the home rows: a card that rests in focus plays a few stills of the title in
@@ -182,6 +184,9 @@ export const PeekDrawer = memo(({item, top, height, offsetLeft = 0, serverUrl, s
 		}
 	}, [onClose]);
 
+	// Fork: the chips of the version this TV plays, or what a film outside the library could
+	// arrive in. Called before the early return so the hooks keep their order.
+	const quality = useQualityChips(item, {delayMs: 300});
 	if (!item) return null;
 	const facts = peekFacts(item);
 	const stars = rating(item);
@@ -200,6 +205,7 @@ export const PeekDrawer = memo(({item, top, height, offsetLeft = 0, serverUrl, s
 					{facts.map((fact) => <span key={fact} className={css.fact}>{fact}</span>)}
 					{stars && <span className={`${css.fact} ${css.stars}`}>{stars}</span>}
 					{left && <span className={css.fact}>{left}</span>}
+					<QualityChips value={quality} className={css.fact} />
 				</div>
 				{item.Overview && <p className={css.drawerOverview}>{item.Overview}</p>}
 				<DrawerContainer className={css.drawerButtons} spotlightId="home-peek-drawer">

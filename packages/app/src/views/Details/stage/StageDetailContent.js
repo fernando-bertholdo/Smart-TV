@@ -217,7 +217,7 @@ const StageScreen = (props) => {
 								<DetailMetaRow {...props} numbersEpisode={false} classes={css} trailing={techSize} genreSeparator={' \u2022 '} />
 								{techBadges.length > 0 && (
 									<div className={css.techRow}>
-										{techBadges.map((badge, i) => <span key={i} className={css.techChip}>{badge.label}</span>)}
+										{techBadges.map((badge, i) => <span key={i} className={`${css.techChip} ${badge.className || ''}`}>{badge.label}</span>)}
 									</div>
 								)}
 							</div>

@@ -203,7 +203,7 @@ const PremiereScreen = (props) => {
 						<DetailMetaRow {...props} numbersEpisode={false} classes={metaClasses} trailing={techSize} genreSeparator={' • '} />
 						{techBadges.length > 0 && (
 							<div className={`${stageCss.techRow} ${css.centered}`}>
-								{techBadges.map((badge, i) => <span key={i} className={stageCss.techChip}>{badge.label}</span>)}
+								{techBadges.map((badge, i) => <span key={i} className={`${stageCss.techChip} ${badge.className || ''}`}>{badge.label}</span>)}
 							</div>
 						)}
 					</div>

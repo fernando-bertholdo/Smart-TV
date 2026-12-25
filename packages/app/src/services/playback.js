@@ -587,6 +587,19 @@ const autoMaxBitrate = async (capabilities, creds, canMeasure, api) => {
 	return measured ? Math.min(ceiling, measured) : ceiling;
 };
 
+// Local build: which of a title's versions this TV opens, by the same scoring as playback, and what
+// the screen can show, so the chips name the version that will really play here.
+export const sourceThisDevicePlays = async (item) => {
+	const sources = item?.MediaSources || [];
+	const storedSettings = (await getFromStorage('settings')) || {};
+	const passthroughSettings = await getPlaybackAudioSettings({item}, storedSettings);
+	const capabilities = await getDeviceCapabilities({item, passthroughSettings});
+	const source = sources.length > 1
+		? selectMediaSource(sources, capabilities, {item}, passthroughSettings)
+		: sources[0] || null;
+	return {source, capabilities};
+};
+
 export const getPlaybackInfo = async (itemId, options = {}) => {
 	const serverType = options.serverType || options.item?._serverType || jellyfinApi.getServerType();
 	const storedSettings = (await getFromStorage('settings')) || {};

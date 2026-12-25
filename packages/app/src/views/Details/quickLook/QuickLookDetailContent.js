@@ -194,7 +194,7 @@ const QuickLookScreen = (props) => {
 							<DetailMetaRow {...props} numbersEpisode={false} classes={stageCss} trailing={techSize} genreSeparator={' • '} />
 							{techBadges.length > 0 && (
 								<div className={stageCss.techRow}>
-									{techBadges.map((badge, i) => <span key={i} className={stageCss.techChip}>{badge.label}</span>)}
+									{techBadges.map((badge, i) => <span key={i} className={`${stageCss.techChip} ${badge.className || ''}`}>{badge.label}</span>)}
 								</div>
 							)}
 						</div>

@@ -406,7 +406,7 @@ const FrostScreen = (props) => {
 			<h1 className={css.title}>{item.Name}</h1>
 			<div className={css.metaLine}>
 				<DetailMetaRow {...props} classes={css} trailing={techSize} />
-				{techBadges.map((badge, i) => <span key={i} className={css.techChip}>{badge.label}</span>)}
+				{techBadges.map((badge, i) => <span key={i} className={`${css.techChip} ${badge.className || ''}`}>{badge.label}</span>)}
 			</div>
 			<IncompleteDetailLine itemId={item.Id} clockDisplay={settings.clockDisplay} />
 			{statusLine()}
