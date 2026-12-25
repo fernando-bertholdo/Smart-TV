@@ -51,14 +51,18 @@ export const chipsForSource = (source, {dolbyVision} = {}) => {
 	].filter(Boolean);
 };
 
-export const chipsFromSummary = (summary) => {
+// A screen without Dolby Vision (no Samsung TV has it) shows the HDR layer under it, which the
+// summary names only when it is HDR10+; otherwise that layer is HDR10.
+export const chipsFromSummary = (summary, {dolbyVision} = {}) => {
 	const text = String(summary || '').toLowerCase();
 	let res = null;
 	if (/\b(2160p|4k|uhd)\b/.test(text)) res = '4K';
 	else if (/\b1080[pi]?\b/.test(text)) res = '1080p';
 	else if (/\b720p?\b/.test(text)) res = '720p';
 	let pic = null;
-	if (text.includes('dolby vision') || /\b(dv|dovi)\b/.test(text)) pic = 'Dolby Vision';
+	const hasDolbyVision = text.includes('dolby vision') || /\b(dv|dovi)\b/.test(text);
+	if (hasDolbyVision && dolbyVision !== false) pic = 'Dolby Vision';
+	else if (hasDolbyVision && !text.includes('hdr10+') && !text.includes('hdr10plus')) pic = 'HDR10';
 	else if (text.includes('hdr10+') || text.includes('hdr10plus')) pic = 'HDR10+';
 	else if (text.includes('hdr10')) pic = 'HDR10';
 	else if (/\bhdr\b/.test(text)) pic = 'HDR';
@@ -74,15 +78,20 @@ export const chipsFromSummary = (summary) => {
 	].filter(Boolean);
 };
 
-// The device profile of the versions API that stands for this TV: the one in the room without
-// Dolby Vision has its own.
-export const versionsProfileFor = (capabilities) => (capabilities?.dolbyVision === false ? 'tv-quarto' : 'samsung-q7');
+// The device profile of the versions API that stands for this TV. Neither Samsung shows Dolby
+// Vision, so the year tells them apart: the 2017 set in the bedroom (Tizen 3) has its own profile,
+// and the 2018 Q7 any newer one.
+export const versionsProfileFor = (capabilities) => {
+	const year = Number(capabilities?.modelYear) || 0;
+	const tizen = Number(capabilities?.tizenVersion) || 0;
+	return (year && year < 2018) || (tizen && tizen < 4) ? 'tv-quarto' : 'samsung-q7';
+};
 
 // The chips of the best version for this TV out of an answer of the versions API.
-export const availableChips = (answer, profileId) => {
+export const availableChips = (answer, profileId, {dolbyVision} = {}) => {
 	const profiles = answer?.perfis || [];
 	const own = profiles.find((p) => p.id === profileId) || profiles.find((p) => p.padrao);
 	const summary = own?.opcao?.resumo ||
 		(answer?.versoes || []).find((v) => !v.nao_recomendada)?.resumo;
-	return summary ? chipsFromSummary(summary) : [];
+	return summary ? chipsFromSummary(summary, {dolbyVision}) : [];
 };

@@ -70,7 +70,7 @@ const useQualityChips = (item, {enabled = true, delayMs = 0} = {}) => {
 					if (gone) return;
 					if (answer?.estado === 'buscando') setValue({state: 'searching', chips: [], others: 0});
 					else if (answer?.estado === 'pronto') {
-						const chips = availableChips(answer, profile);
+						const chips = availableChips(answer, profile, {dolbyVision: capabilities?.dolbyVision});
 						setValue(chips.length ? {state: 'available', chips, others: 0} : NONE);
 					} else setValue(NONE);
 				});
