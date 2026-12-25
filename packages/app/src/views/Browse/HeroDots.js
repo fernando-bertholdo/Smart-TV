@@ -12,6 +12,9 @@ const GLIDE_MS = 460;
 // Each step closes about one pixel of the ring. A CSS animation would keep the TV drawing on
 // every frame for as long as the Home sits still.
 const STEP_MS = 120;
+// Only closing and opening the ring is eased. Easing every step would do the same as an animation.
+const EASE_MS = 240;
+const EASE = `stroke-dashoffset ${EASE_MS}ms linear`;
 
 const HeroDots = ({count, active, duration, counting}) => {
 	const ring = useRef(null);
@@ -33,16 +36,20 @@ const HeroDots = ({count, active, duration, counting}) => {
 	useEffect(() => {
 		const node = ring.current;
 		if (!node) return undefined;
-		const draw = (part) => {
-			node.style.strokeDashoffset = String(LENGTH * (1 - part));
+		const draw = (filled, transition) => {
+			node.style.transition = transition;
+			node.style.strokeDashoffset = String(LENGTH * (1 - filled));
 		};
 		if (!counting || gliding) {
-			draw(1);
+			draw(1, EASE);
 			return undefined;
 		}
-		const step = () => draw(Math.min(1, (Date.now() - started.current) / duration));
-		step();
-		const timer = setInterval(step, STEP_MS);
+		const part = (ahead) => Math.min(1, (Date.now() + ahead - started.current) / duration);
+		draw(part(EASE_MS), EASE);
+		let timer = setTimeout(() => {
+			timer = setInterval(() => draw(part(0), 'none'), STEP_MS);
+		}, EASE_MS);
+		// Timeouts and intervals share their ids, so this clears whichever is running.
 		return () => clearInterval(timer);
 	}, [counting, gliding, duration, active]);
 
