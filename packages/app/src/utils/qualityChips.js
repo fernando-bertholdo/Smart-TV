@@ -17,13 +17,18 @@ const resolutionLabel = (video) => {
 };
 
 // What this screen shows of the picture: a TV without Dolby Vision shows the layer under it.
-const pictureLabel = (video, dolbyVision) => {
-	const label = videoRangeLabel(video);
-	if (label === 'Dolby Vision' && dolbyVision === false) {
-		const base = baseLayerLabel(video);
-		return base && base !== 'SDR' ? base : null;
-	}
-	return label === 'SDR' ? null : label;
+const pictureLabel = (video, dolbyVision, hdr10Plus) => {
+	let label = videoRangeLabel(video);
+	if (label === 'Dolby Vision' && dolbyVision === false) label = baseLayerLabel(video);
+	if (label === 'HDR10+' && hdr10Plus === false) label = 'HDR10';
+	return label && label !== 'SDR' ? label : null;
+};
+
+// A set whose HDR10+ is not confirmed (the 2017 one) is promised no more than HDR10.
+export const showsHdr10Plus = (capabilities) => {
+	const year = Number(capabilities?.modelYear) || 0;
+	const tizen = Number(capabilities?.tizenVersion) || 0;
+	return !((year && year < 2018) || (tizen && tizen < 4));
 };
 
 const mainAudio = (streams) => {
@@ -41,19 +46,19 @@ const soundLabel = (audio) => {
 	return null;
 };
 
-export const chipsForSource = (source, {dolbyVision} = {}) => {
+export const chipsForSource = (source, {dolbyVision, hdr10Plus} = {}) => {
 	const streams = source?.MediaStreams || [];
 	const video = streams.find((s) => s.Type === 'Video');
 	return [
 		video && resolutionLabel(video) && {label: resolutionLabel(video), kind: 'resolution'},
-		video && pictureLabel(video, dolbyVision) && {label: pictureLabel(video, dolbyVision), kind: 'picture'},
+		video && pictureLabel(video, dolbyVision, hdr10Plus) && {label: pictureLabel(video, dolbyVision, hdr10Plus), kind: 'picture'},
 		soundLabel(mainAudio(streams)) && {label: soundLabel(mainAudio(streams)), kind: 'sound'}
 	].filter(Boolean);
 };
 
 // A screen without Dolby Vision (no Samsung TV has it) shows the HDR layer under it, which the
 // summary names only when it is HDR10+; otherwise that layer is HDR10.
-export const chipsFromSummary = (summary, {dolbyVision} = {}) => {
+export const chipsFromSummary = (summary, {dolbyVision, hdr10Plus} = {}) => {
 	const text = String(summary || '').toLowerCase();
 	let res = null;
 	if (/\b(2160p|4k|uhd)\b/.test(text)) res = '4K';
@@ -66,6 +71,7 @@ export const chipsFromSummary = (summary, {dolbyVision} = {}) => {
 	else if (text.includes('hdr10+') || text.includes('hdr10plus')) pic = 'HDR10+';
 	else if (text.includes('hdr10')) pic = 'HDR10';
 	else if (/\bhdr\b/.test(text)) pic = 'HDR';
+	if (pic === 'HDR10+' && hdr10Plus === false) pic = 'HDR10';
 	let sound = null;
 	if (text.includes('atmos')) sound = 'Atmos';
 	else if (text.includes('dts:x') || text.includes('dts-x')) sound = 'DTS:X';
@@ -81,17 +87,13 @@ export const chipsFromSummary = (summary, {dolbyVision} = {}) => {
 // The device profile of the versions API that stands for this TV. Neither Samsung shows Dolby
 // Vision, so the year tells them apart: the 2017 set in the bedroom (Tizen 3) has its own profile,
 // and the 2018 Q7 any newer one.
-export const versionsProfileFor = (capabilities) => {
-	const year = Number(capabilities?.modelYear) || 0;
-	const tizen = Number(capabilities?.tizenVersion) || 0;
-	return (year && year < 2018) || (tizen && tizen < 4) ? 'tv-quarto' : 'samsung-q7';
-};
+export const versionsProfileFor = (capabilities) => (showsHdr10Plus(capabilities) ? 'samsung-q7' : 'tv-quarto');
 
 // The chips of the best version for this TV out of an answer of the versions API.
-export const availableChips = (answer, profileId, {dolbyVision} = {}) => {
+export const availableChips = (answer, profileId, {dolbyVision, hdr10Plus} = {}) => {
 	const profiles = answer?.perfis || [];
 	const own = profiles.find((p) => p.id === profileId) || profiles.find((p) => p.padrao);
 	const summary = own?.opcao?.resumo ||
 		(answer?.versoes || []).find((v) => !v.nao_recomendada)?.resumo;
-	return summary ? chipsFromSummary(summary, {dolbyVision}) : [];
+	return summary ? chipsFromSummary(summary, {dolbyVision, hdr10Plus}) : [];
 };

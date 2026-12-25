@@ -40,6 +40,8 @@ describe('qualityChips', () => {
 		expect(versionsProfileFor({dolbyVision: false, modelYear: 2017, tizenVersion: 3})).toBe('tv-quarto');
 		expect(versionsProfileFor({dolbyVision: false, modelYear: 2018, tizenVersion: 4})).toBe('samsung-q7');
 		expect(labels(availableChips(answer, 'tv-quarto', {dolbyVision: false}))).toEqual(['4K', 'HDR10+']);
+		// Until the 2017 set's HDR10+ is confirmed, it is promised HDR10.
+		expect(labels(availableChips(answer, 'tv-quarto', {dolbyVision: false, hdr10Plus: false}))).toEqual(['4K', 'HDR10']);
 		expect(labels(availableChips(answer, 'samsung-q7', {dolbyVision: false}))).toEqual(['4K', 'HDR10']);
 		expect(labels(availableChips(answer, 'samsung-q7', {dolbyVision: true}))).toEqual(['4K', 'Dolby Vision']);
 	});
