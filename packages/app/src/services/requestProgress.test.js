@@ -53,6 +53,28 @@ describe('request progress', () => {
 		off();
 	});
 
+	test('a playable film waits for its subtitle, then gives one notice', async () => {
+		const film = (extra) => ({pedido_id: '95', tmdb: '969681', tipo: 'movie', etapa: 'pronto', fase: 'pronto', etapa_legenda: true, ...extra});
+		const events = [];
+		const off = rp.onRequestEvent((e) => events.push(e));
+		answer([film({etapa: 'preparo', fase: 'preparo'})]);
+		await rp.refresh();
+		answer([film({legenda: 'buscando', legenda_ptbr: false, horarios: {pronto: '2026-12-25T15:59:00-03:00'}})]);
+		await rp.refresh();
+		const waiting = rp.getRequests()[0];
+		expect(waiting.etapa).toBe('legenda');
+		expect(rp.isOpen(waiting)).toBe(true);
+		expect(rp.isSpinning(waiting)).toBe(true);
+		expect(rp.lineOf(waiting)).toBe('Buscando a legenda');
+		expect(events).toHaveLength(0);
+		answer([film({legenda: 'pronta', legenda_ptbr: true, horarios: {pronto: '2026-12-25T15:59:00-03:00', completo: '2026-12-25T16:05:00-03:00'}})]);
+		await rp.refresh();
+		expect(events).toHaveLength(1);
+		expect(events[0].request.etapa).toBe('pronto');
+		expect(events[0].subtitleArrived).toBeFalsy();
+		off();
+	});
+
 	test('a request just sent is asked for at once, then in short steps until listed', async () => {
 		answer([]);
 		await rp.refresh();

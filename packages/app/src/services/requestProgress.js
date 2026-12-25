@@ -20,11 +20,14 @@ const SENT_FOR_MS = 45 * 1000;
 export const READY_MS = {capsule: 60 * 60 * 1000, row: 24 * 60 * 60 * 1000};
 
 export const STAGES = ['fila', 'preparo', 'pronto'];
-const OPEN = new Set(['fila', 'preparo']);
+// Films wait for their Portuguese subtitle as a step of its own.
+const STAGES_SUBTITLE = ['fila', 'preparo', 'legenda', 'pronto'];
+const OPEN = new Set(['fila', 'preparo', 'legenda']);
 
 const SHORT = {
 	fila: 'Na fila',
 	preparo: 'Preparando',
+	legenda: 'Buscando a legenda',
 	pronto: 'Pronto',
 	atencao: 'Precisa de atenção',
 	em_breve: 'Em breve'
@@ -33,12 +36,14 @@ const SHORT = {
 const PASSO = {
 	procurando: 'Procurando uma versão',
 	baixando: 'Baixando na nuvem',
-	biblioteca: 'Adicionando à biblioteca'
+	biblioteca: 'Adicionando à biblioteca',
+	trocando: 'Trocando pela versão escolhida'
 };
 
 export const STAGE_COLORS = {
 	fila: '#8FA6C8',
 	preparo: '#4F8CFF',
+	legenda: '#4F8CFF',
 	pronto: '#34C759',
 	atencao: '#E5883A',
 	em_breve: '#9AA3B2'
@@ -50,7 +55,9 @@ const SLOW_COLOR = '#FFCC66';
 const OLD = {pedido: 'fila', busca: 'fila', preparo: 'preparo', biblioteca: 'preparo'};
 export const normalize = (r) => {
 	const h = r.horarios || {};
-	const etapa = r.fase || OLD[r.etapa] || r.etapa;
+	const fase = r.fase || OLD[r.etapa] || r.etapa;
+	// Sent apart from "fase", which older apps would not understand.
+	const etapa = fase === 'pronto' && r.legenda === 'buscando' ? 'legenda' : fase;
 	const p = r.fase && typeof r.progresso === 'number' ? Math.min(1, Math.max(0, r.progresso)) : null;
 	return {
 		...r,
@@ -60,7 +67,7 @@ export const normalize = (r) => {
 		lento: Boolean(r.lento),
 		versao: r.versao || null,
 		pedidoEm: h.pedido || null,
-		desde: {fila: h.fila || h.busca || h.pedido || null, preparo: h.preparo || h.biblioteca || null, pronto: h.pronto || null}
+		desde: {fila: h.fila || h.busca || h.pedido || null, preparo: h.preparo || h.biblioteca || null, legenda: h.pronto || null, pronto: h.completo || h.pronto || null}
 	};
 };
 
@@ -92,7 +99,7 @@ export const isOpen = (r) => OPEN.has(r.etapa);
 export const stageShort = (etapa) => SHORT[etapa] || etapa;
 
 const readyAt = (r) => {
-	const t = r.horarios?.pronto;
+	const t = r.horarios?.completo || r.horarios?.pronto;
 	return t ? new Date(t).getTime() : 0;
 };
 
@@ -103,14 +110,15 @@ export const colorOf = (r) => (r.lento && isOpen(r) ? SLOW_COLOR : STAGE_COLORS[
 export const isMeasured = (r) => r.etapa === 'pronto' || typeof r.progresso === 'number';
 
 // Being worked on right now, by an amount nobody measures.
-export const isSpinning = (r) => r.etapa === 'preparo' && !isMeasured(r);
+export const isSpinning = (r) => r.etapa === 'legenda' || (r.etapa === 'preparo' && !isMeasured(r));
 
 // Only what is known: finished steps plus a measured download. Never a guessed middle.
 export const fractionOf = (r) => {
 	if (r.etapa === 'pronto') return 1;
-	const i = Math.max(0, STAGES.indexOf(r.etapa));
+	const stages = r.etapa_legenda ? STAGES_SUBTITLE : STAGES;
+	const i = Math.max(0, stages.indexOf(r.etapa));
 	const inStep = typeof r.progresso === 'number' ? r.progresso : 0;
-	return Math.min(0.98, (i + inStep) / (STAGES.length - 1));
+	return Math.min(0.98, (i + inStep) / (stages.length - 1));
 };
 
 export const hhmm = (t) => {
@@ -140,8 +148,9 @@ export const lineOf = (r, now = Date.now()) => {
 	}
 	if (r.etapa === 'preparo') {
 		const pct = typeof r.progresso === 'number' ? ` · ${Math.round(r.progresso * 100)}%` : '';
-		return `${PASSO[r.passo] || 'Preparando'}${pct}`;
+		return `${PASSO[r.passo] || (r.etapa_legenda ? 'Preparando o vídeo' : 'Preparando')}${pct}`;
 	}
+	if (r.etapa === 'legenda') return SHORT.legenda;
 	return r.texto || SHORT[r.etapa] || r.etapa;
 };
 
@@ -266,6 +275,8 @@ const apply = (raw) => {
 		seen.set(r.pedido_id, {etapa: r.etapa, legenda: r.legenda_ptbr});
 		// The first answer only sets the baseline, so opening the app doesn't replay old news.
 		if (!seeded) continue;
+		// Waiting for the subtitle is no news: the notice comes when all is ready.
+		if (r.etapa === 'legenda') continue;
 		let event = null;
 		if (!prev) event = {request: r, previous: null};
 		else if (prev.etapa !== r.etapa) event = {request: r, previous: prev.etapa};
@@ -369,7 +380,7 @@ export const reset = () => {
 export const selectionFor = (r) => ({
 	mediaId: Number(r.tmdb),
 	mediaType: r.tipo === 'tv' ? 'tv' : 'movie',
-	libraryId: r.etapa === 'pronto' ? artFor(r)?.libraryId || undefined : undefined
+	libraryId: r.etapa === 'pronto' || r.etapa === 'legenda' ? artFor(r)?.libraryId || undefined : undefined
 });
 
 export const forTmdb = (tmdbId) => requests.find((r) => String(r.tmdb) === String(tmdbId)) || null;

@@ -13,7 +13,7 @@ const SpottableDiv = Spottable('div');
 const kindLabel = (r) => (r.tipo === 'movie' ? 'Filme' : 'Série');
 
 const stepLine = (r) => {
-	if (r.etapa === 'pronto') return `${kindLabel(r)} · Pronto para assistir`;
+	if (r.etapa === 'pronto') return `${kindLabel(r)} · ${r.legenda === 'nao_veio' ? 'Pronto, sem legenda em português' : 'Pronto para assistir'}`;
 	return `${kindLabel(r)} · ${lineOf(r)}`;
 };
 
@@ -23,7 +23,7 @@ const detailLine = (r) => {
 	const parts = [];
 	if (r.versao) parts.push(`Versão escolhida: ${r.versao}`);
 	if (r.pedidoEm) parts.push(`pedido às ${hhmm(r.pedidoEm)}`);
-	if (r.detalhe) parts.push(r.detalhe.replace(/\.$/, ''));
+	if (r.detalhe && r.etapa !== 'legenda') parts.push(r.detalhe.replace(/\.$/, ''));
 	return parts.length ? parts.join(' · ') : null;
 };
 
@@ -46,6 +46,7 @@ const Row = memo(({request, first, onPick}) => {
 				) : null}
 			</div>
 			{ready ? <div className={css.watch}>Assistir</div> : null}
+			{request.etapa === 'legenda' ? <div className={`${css.watch} ${css.watchEarly}`}>Assistir sem legenda</div> : null}
 		</SpottableDiv>
 	);
 });
