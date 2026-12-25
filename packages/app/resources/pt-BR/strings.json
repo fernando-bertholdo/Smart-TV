@@ -2639,6 +2639,7 @@
     "Arrived": "Chegou",
     "from your list, since your last visit": "da sua lista, desde a sua última visita",
     "Featured": "Em destaque",
+    "{current} of {total}": "{current} de {total}",
     "More info": "Mais informações",
     "Requested titles": "Pedidos",
     "Request in progress": "Pedido em andamento",

@@ -1,5 +1,5 @@
 import {arrivedOf} from './useArrivalSlides';
-import {heroSlides, canPlay, isResumable, kickOf, runtimeLabel, ratingLabel} from './heroSlides';
+import {heroSlides, canPlay, isResumable, kickOf, runtimeLabel, ratingLabel, heroMove} from './heroSlides';
 
 describe('heroSlides', () => {
 	it('puts what arrived first and drops repeats', () => {
@@ -56,5 +56,32 @@ describe('arrivedOf', () => {
 		];
 		expect(arrivedOf(rows).map((i) => i.Id)).toEqual(['a', 'd']);
 		expect(arrivedOf(null)).toEqual([]);
+	});
+});
+
+describe('walking the hero', () => {
+	const at = (stop, delta, extra = {}) => heroMove({stop, delta, playable: true, count: 5, index: 0, ...extra});
+
+	test('Right goes through the buttons to the dots, then changes the title', () => {
+		expect(at('first', 1)).toEqual({focus: 'second'});
+		expect(at('second', 1)).toEqual({focus: 'dots'});
+		expect(at('dots', 1)).toEqual({step: 1});
+		expect(at('dots', 1, {index: 4})).toEqual({});
+	});
+
+	test('Left comes back the same way and then leaves', () => {
+		expect(at('dots', -1, {index: 2})).toEqual({step: -1});
+		expect(at('dots', -1)).toEqual({focus: 'second'});
+		expect(at('second', -1)).toEqual({focus: 'first'});
+		expect(at('first', -1)).toEqual({leave: true});
+	});
+
+	test('a title with nothing to play has one button', () => {
+		expect(at('first', 1, {playable: false})).toEqual({focus: 'dots'});
+		expect(at('dots', -1, {playable: false})).toEqual({focus: 'first'});
+	});
+
+	test('a lone title has no dots', () => {
+		expect(at('second', 1, {count: 1})).toEqual({});
 	});
 });

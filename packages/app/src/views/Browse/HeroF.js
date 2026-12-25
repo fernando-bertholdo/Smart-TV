@@ -6,22 +6,24 @@ import {getFeaturedBackdropUrl} from '../../utils/helpers';
 import {KEYS} from '../../utils/keys';
 import {carouselIntervalMs} from '../../utils/carouselTiming';
 import {useScreensaverActive} from '../../hooks/useScreensaverActive';
-import {activeDotIndex} from './MakdBanner';
-import {canPlay, isResumable, kickOf, runtimeLabel, ratingLabel} from './heroSlides';
+import HeroDots from './HeroDots';
+import {canPlay, heroMove, isResumable, kickOf, runtimeLabel, ratingLabel} from './heroSlides';
 import browseCss from './Browse.module.less';
 import css from './HeroF.module.less';
 
 // The Home F opening: the picture fills the screen and the words sit straight on it, with no
 // panel behind them. One title at a time, its status and one line of facts, two lines of the
-// story and two buttons. Small dots beside the buttons say where the run is, and there are no arrows:
-// Left and Right walk the buttons and go on to the next slide past the last one.
+// story and two buttons. Left and Right walk the buttons and then the dots beside them, and on the
+// dots they change the title, so focus never jumps back on its own.
 
 const PRELOAD_ADJACENT_SLIDES = 1;
-const IDS = {first: 'featured-banner', second: 'hero-f-info'};
-const MAX_DOTS = 5;
+const IDS = {first: 'featured-banner', second: 'hero-f-info', dots: 'hero-f-dots'};
+// After a key the title stays put this long, so it never changes under the viewer's hands.
+const HOLD_MS = 20000;
 const GENRES_SHOWN = 2;
 
 const SpottableButton = Spottable('button');
+const SpottableDiv = Spottable('div');
 
 const PlayIcon = () => (
 	<svg viewBox='0 0 24 24' className={css.icon} aria-hidden='true'><path fill='currentColor' d='M8 5v14l11-7z' /></svg>
@@ -30,6 +32,12 @@ const InfoIcon = () => (
 	<svg viewBox='0 0 24 24' className={css.icon} aria-hidden='true'>
 		<circle cx='12' cy='12' r='9' fill='none' stroke='currentColor' strokeWidth='2' />
 		<path fill='currentColor' d='M11 10h2v7h-2zM11 7h2v2h-2z' />
+	</svg>
+);
+
+const Arrow = ({d, off}) => (
+	<svg viewBox='0 0 24 24' className={`${css.arrow} ${off ? css.arrowOff : ''}`} aria-hidden='true'>
+		<path d={d} fill='none' stroke='currentColor' strokeWidth='2.6' strokeLinecap='round' strokeLinejoin='round' />
 	</svg>
 );
 
@@ -95,6 +103,8 @@ const HeroF = memo(({
 }) => {
 	const [index, setIndex] = useState(0);
 	const [focused, setFocused] = useState(false);
+	const [held, setHeld] = useState(false);
+	const holdTimer = useRef(null);
 	const screensaverActive = useScreensaverActive();
 	const preloaded = useRef(new Set());
 	const count = slides.length;
@@ -122,13 +132,21 @@ const HeroF = memo(({
 		setIndex((at) => (at + delta + count) % count);
 	}, [count]);
 
+	const hold = useCallback(() => {
+		clearTimeout(holdTimer.current);
+		setHeld(true);
+		holdTimer.current = setTimeout(() => setHeld(false), HOLD_MS);
+	}, []);
+	useEffect(() => () => clearTimeout(holdTimer.current), []);
+
 	// The run only moves on while the hero has focus, the way the other bars behave.
 	const speed = carouselIntervalMs(settings.autoAdvance, settings.autoAdvanceInterval, settings.carouselSpeed);
+	const counting = isVisible && browseVisible && !screensaverActive && focused && !held && count > 1 && speed > 0;
 	useEffect(() => {
-		if (!isVisible || !browseVisible || screensaverActive || !focused || count <= 1 || speed <= 0) return undefined;
+		if (!counting) return undefined;
 		const timer = setInterval(() => step(1), speed);
 		return () => clearInterval(timer);
-	}, [isVisible, browseVisible, screensaverActive, focused, count, speed, step, index]);
+	}, [counting, speed, step, index]);
 
 	// A slide without Play keeps focus on the one button it has.
 	useEffect(() => {
@@ -149,24 +167,17 @@ const HeroF = memo(({
 
 	const handleKeyDown = useCallback((e) => {
 		const which = e.currentTarget.dataset.heroButton;
-		const order = playable ? ['first', 'second'] : ['first'];
-		const at = order.indexOf(which);
 		if (e.keyCode === KEYS.ENTER && e.repeat) {
 			e.preventDefault();
-		} else if (e.keyCode === KEYS.LEFT) {
+		} else if (e.keyCode === KEYS.LEFT || e.keyCode === KEYS.RIGHT) {
 			e.preventDefault();
 			e.stopPropagation();
-			if (at > 0) Spotlight.focus(IDS[order[at - 1]]);
-			else if (settings.navbarPosition === 'left') Spotlight.focus('navbar');
-			else step(-1);
-		} else if (e.keyCode === KEYS.RIGHT) {
-			e.preventDefault();
-			e.stopPropagation();
-			if (at < order.length - 1) Spotlight.focus(IDS[order[at + 1]]);
-			else {
-				step(1);
-				if (order.length > 1) Spotlight.focus(IDS.first);
-			}
+			hold();
+			const delta = e.keyCode === KEYS.RIGHT ? 1 : -1;
+			const move = heroMove({stop: which, delta, playable, count, index});
+			if (move.focus) Spotlight.focus(IDS[move.focus]);
+			else if (move.step) step(move.step);
+			else if (move.leave && settings.navbarPosition === 'left') Spotlight.focus('navbar');
 		} else if (e.keyCode === KEYS.UP) {
 			e.preventDefault();
 			e.stopPropagation();
@@ -179,7 +190,13 @@ const HeroF = memo(({
 			setFocused(false);
 			onNavigateDown?.();
 		}
-	}, [playable, settings.navbarPosition, step, onNavigateDown]);
+	}, [playable, count, index, hold, settings.navbarPosition, step, onNavigateDown]);
+
+	// OK on the dots takes the title chosen: focus goes to its first button.
+	const chooseSlide = useCallback(() => {
+		hold();
+		Spotlight.focus(IDS.first);
+	}, [hold]);
 
 	const handleFocus = useCallback(() => {
 		setFocused(true);
@@ -191,8 +208,7 @@ const HeroF = memo(({
 
 	const backdrop = getFeaturedBackdropUrl(getItemServerUrl(current), current, {maxWidth: 1920, quality: 85});
 	const resumable = isResumable(current);
-	const dots = Math.min(count, MAX_DOTS);
-	const activeDot = activeDotIndex(index, count);
+	const position = $L('{current} of {total}').replace('{current}', index + 1).replace('{total}', count);
 	// A ghost is the hero on its way out, sliding up with the rows: seen, never focused.
 	const buttonProps = {onKeyDown: handleKeyDown, onFocus: handleFocus, onBlur: handleBlur, spotlightDisabled: ghost};
 
@@ -246,12 +262,21 @@ const HeroF = memo(({
 						</SpottableButton>
 					)}
 					{/* The dots ride on the buttons' line, so the hero ends at the buttons. */}
-					{dots > 1 && (
-						<div className={css.dots}>
-							{Array.from({length: dots}, (_, i) => (
-								<i key={i} className={i === activeDot ? css.dotOn : css.dot} />
-							))}
-						</div>
+					{count > 1 && (
+						<SpottableDiv
+							className={css.selector}
+							spotlightId={IDS.dots}
+							data-hero-button='dots'
+							role='button'
+							aria-label={position}
+							onClick={chooseSlide}
+							{...buttonProps}
+						>
+							<Arrow d='M15 5l-7 7 7 7' off={index === 0} />
+							<HeroDots count={count} active={index} duration={speed} counting={counting} />
+							<Arrow d='M9 5l7 7-7 7' off={index === count - 1} />
+							<span className={css.position}>{position}</span>
+						</SpottableDiv>
 					)}
 				</div>
 			</div>

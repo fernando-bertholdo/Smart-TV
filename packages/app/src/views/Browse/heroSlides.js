@@ -46,3 +46,17 @@ export const ratingLabel = (item) => {
 	const value = Number(item?.CommunityRating);
 	return Number.isFinite(value) && value > 0 ? value.toFixed(1) : '';
 };
+
+// What Left or Right does from a place in the hero: the buttons first, then the dots, which
+// change the title and end at the last one. Leaving is only ever to the left.
+export const heroMove = ({stop, delta, playable, count, index}) => {
+	const stops = ['first', playable && 'second', count > 1 && 'dots'].filter(Boolean);
+	if (stop === 'dots') {
+		const target = index + delta;
+		if (target >= 0 && target < count) return {step: delta};
+		if (delta > 0) return {};
+	}
+	const next = stops.indexOf(stop) + delta;
+	if (next < 0) return {leave: true};
+	return stops[next] ? {focus: stops[next]} : {};
+};
