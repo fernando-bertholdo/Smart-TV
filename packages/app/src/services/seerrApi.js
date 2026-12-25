@@ -1221,6 +1221,18 @@ export const getRequestStatusText = (status) => {
 	}
 };
 
+// Local build: whoever wants to know right away that this app sent a request.
+const sentListeners = new Set();
+export const onRequestSent = (fn) => {
+	sentListeners.add(fn);
+	return () => sentListeners.delete(fn);
+};
+const postRequest = async (options) => {
+	const sent = await request('/request', options);
+	sentListeners.forEach((fn) => fn());
+	return sent;
+};
+
 export const requestMovie = async (tmdbId, options = {}) => {
 	const body = {
 		mediaType: 'movie',
@@ -1232,7 +1244,7 @@ export const requestMovie = async (tmdbId, options = {}) => {
 	if (options.profileId != null) body.profileId = options.profileId;
 	if (options.rootFolder != null) body.rootFolder = options.rootFolder;
 
-	return request('/request', {
+	return postRequest({
 		method: 'POST',
 		body
 	});
@@ -1256,7 +1268,7 @@ export const requestTv = async (tmdbId, options = {}) => {
 	// Only set when TMDB has no TVDB id for the series and the viewer picked Sonarr's match.
 	if (options.tvdbId != null) body.tvdbId = options.tvdbId;
 
-	return request('/request', {
+	return postRequest({
 		method: 'POST',
 		body
 	});

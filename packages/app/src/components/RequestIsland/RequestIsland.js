@@ -1,7 +1,8 @@
-import {memo, useCallback, useState} from 'react';
+import {memo, useCallback, useRef, useState} from 'react';
 import Spottable from '@enact/spotlight/Spottable';
 import Spotlight from '@enact/spotlight';
 
+import {panelPlace} from './panelPlace';
 import useRequestProgress from '../../hooks/useRequestProgress';
 import {visibleRequests} from '../../services/requestProgress';
 import {KEYS} from '../../utils/keys';
@@ -47,11 +48,16 @@ const RequestIsland = ({clock, onOpenRequest, floating = false, hidden = false})
 	const visible = visibleRequests(requests, 'capsule');
 	const listed = visibleRequests(requests, 'row');
 	const [panelOpen, setPanelOpen] = useState(false);
+	const [place, setPlace] = useState();
+	const pairRef = useRef(null);
 	const lone = visible.length === 1 && listed.length === 1 ? visible[0] : null;
 
 	const handleClick = useCallback(() => {
 		if (lone) onOpenRequest?.(lone);
-		else if (listed.length) setPanelOpen(true);
+		else if (listed.length) {
+			setPlace(panelPlace(pairRef.current?.getBoundingClientRect(), window.innerWidth));
+			setPanelOpen(true);
+		}
 	}, [lone, listed.length, onOpenRequest]);
 	const handleClose = useCallback(() => setPanelOpen(false), []);
 	const handlePick = useCallback((r) => {
@@ -73,7 +79,7 @@ const RequestIsland = ({clock, onOpenRequest, floating = false, hidden = false})
 
 	const summary = summaryOf(visible);
 	const reachable = listed.length > 0;
-	const panel = <RequestPanel open={panelOpen && reachable} requests={listed} onClose={handleClose} onPick={handlePick} />;
+	const panel = <RequestPanel open={panelOpen && reachable} place={place} requests={listed} onClose={handleClose} onPick={handlePick} />;
 
 	// The clock keeps a pill of its own whose width never changes with the digits; the requests
 	// get a second pill to its left, drawn the same way, that comes and goes without moving it.
@@ -113,7 +119,7 @@ const RequestIsland = ({clock, onOpenRequest, floating = false, hidden = false})
 	) : null;
 	return (
 		<>
-			<div className={`${css.pair} ${floating ? css.floating : ''} ${floating && hidden ? css.floatingHidden : ''}`}>
+			<div ref={pairRef} className={`${css.pair} ${floating ? css.floating : ''} ${floating && hidden ? css.floatingHidden : ''}`}>
 				{pill}
 				{clockNode}
 			</div>

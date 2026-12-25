@@ -8,7 +8,10 @@ jest.mock('./jellyfinApi', () => ({
 jest.mock('./seerrApi', () => ({
 	getMovie: jest.fn(),
 	getTv: jest.fn(),
-	getImageUrl: (p, size) => `https://img/${size}${p}`
+	getImageUrl: (p, size) => `https://img/${size}${p}`,
+	onRequestSent: (fn) => {
+		global.mockSent = fn;
+	}
 }));
 
 const rp = require('./requestProgress');
@@ -48,6 +51,21 @@ describe('request progress', () => {
 		expect(events).toHaveLength(1);
 		expect(events[0].previous).toBe('fila');
 		off();
+	});
+
+	test('a request just sent is asked for at once, then in short steps until listed', async () => {
+		answer([]);
+		await rp.refresh();
+		await jest.advanceTimersByTimeAsync(60000);
+		expect(global.fetch).toHaveBeenCalledTimes(1);
+		global.mockSent();
+		await jest.advanceTimersByTimeAsync(10);
+		expect(global.fetch).toHaveBeenCalledTimes(2);
+		answer([req('fila')]);
+		await jest.advanceTimersByTimeAsync(3000);
+		expect(global.fetch).toHaveBeenCalledTimes(1);
+		await jest.advanceTimersByTimeAsync(15000);
+		expect(global.fetch).toHaveBeenCalledTimes(1);
 	});
 
 	test('a server without the companion is not asked again', async () => {

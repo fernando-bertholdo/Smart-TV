@@ -24,7 +24,7 @@ describe('request capsule summary', () => {
 
 	test('several count the open ones and name the one moving', () => {
 		const s = summaryOf([r('1', 'preparo', 'Paprika'), r('2', 'fila', 'Ruptura', 'show'), r('3', 'pronto', 'Chihiro')]);
-		expect(s).toEqual({title: '2 a caminho', line: '1 pronto · Paprika preparando'});
+		expect(s).toEqual({title: '2 a caminho · 1 pronto', line: 'Paprika preparando'});
 	});
 
 	test('only finished ones read as prontos', () => {
@@ -62,5 +62,28 @@ describe('grouped request notices', () => {
 	test('mixed news is summed up', () => {
 		const n = requestNotice([{request: r('1', 'pronto', 'A'), previous: 'biblioteca'}, {request: r('2', 'pedido', 'B'), previous: null}]);
 		expect(n).toMatchObject({title: '2 pedidos', body: '1 pronto · 1 recebido'});
+	});
+});
+
+describe('where the list hangs', () => {
+	const {panelPlace} = require('./panelPlace');
+
+	test('flush with the right edge of the pills, below them', () => {
+		expect(panelPlace({bottom: 98, right: 1872, width: 446}, 1920)).toEqual({top: 112, right: 48, width: 680});
+	});
+
+	test('never narrower than the pills', () => {
+		expect(panelPlace({bottom: 98, right: 1872, width: 760}, 1920).width).toBe(760);
+	});
+
+	test('keeps its default place when the pills cannot be measured', () => {
+		expect(panelPlace(undefined, 1920)).toBeUndefined();
+	});
+});
+
+describe('subtitles arriving with something ready', () => {
+	test('the ready title speaks alone', () => {
+		const n = requestNotice([{request: r('1', 'pronto', 'Ray Gunn'), previous: 'pronto', subtitleArrived: true}, {request: r('2', 'pronto', 'Duna'), previous: 'preparo'}]);
+		expect(n).toMatchObject({title: 'Duna', body: 'Pronto para assistir'});
 	});
 });

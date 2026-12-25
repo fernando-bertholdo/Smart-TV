@@ -12,6 +12,9 @@ import * as seerrApi from './seerrApi';
 export const COMPANION_PORT = 8097;
 const ACTIVE_MS = 20 * 1000;
 const IDLE_MS = 2 * 60 * 1000;
+// Just after this app sent a request, until it is listed.
+const SENT_MS = 3 * 1000;
+const SENT_FOR_MS = 45 * 1000;
 // A finished request stays in view until the viewer starts watching it, or for a while if nobody
 // does: briefly in the capsule, a day in the "On the way" row.
 export const READY_MS = {capsule: 60 * 60 * 1000, row: 24 * 60 * 60 * 1000};
@@ -98,6 +101,9 @@ export const colorOf = (r) => (r.lento && isOpen(r) ? SLOW_COLOR : STAGE_COLORS[
 // Done, or a download that was measured. Otherwise rings and bars show that something is going on,
 // not how much.
 export const isMeasured = (r) => r.etapa === 'pronto' || typeof r.progresso === 'number';
+
+// Being worked on right now, by an amount nobody measures.
+export const isSpinning = (r) => r.etapa === 'preparo' && !isMeasured(r);
 
 // Only what is known: finished steps plus a measured download. Never a guessed middle.
 export const fractionOf = (r) => {
@@ -294,11 +300,23 @@ const poll = async () => {
 	return true;
 };
 
+let sentAt = 0;
+let knownWhenSent = new Set();
+
+const awaitingSent = () => {
+	if (!sentAt) return false;
+	if (Date.now() - sentAt > SENT_FOR_MS || requests.some((r) => !knownWhenSent.has(r.pedido_id))) {
+		sentAt = 0;
+		return false;
+	}
+	return true;
+};
+
 const schedule = () => {
 	clearTimeout(timer);
 	timer = null;
 	if (unsupported) return;
-	timer = setTimeout(refresh, requests.some(isOpen) ? ACTIVE_MS : IDLE_MS);
+	timer = setTimeout(refresh, awaitingSent() ? SENT_MS : requests.some(isOpen) ? ACTIVE_MS : IDLE_MS); // eslint-disable-line no-nested-ternary
 };
 
 export async function refresh () {
@@ -317,6 +335,14 @@ export async function refresh () {
 	}
 }
 
+// With nothing on its way the next question can be two minutes off, so a request sent from here
+// is asked for at once.
+seerrApi.onRequestSent?.(() => {
+	sentAt = Date.now();
+	knownWhenSent = new Set(requests.map((r) => r.pedido_id));
+	refresh();
+});
+
 // Starts asking once; safe to call from every place that shows progress.
 export const ensureStarted = () => {
 	if (timer || unsupported || polling) return;
@@ -330,6 +356,7 @@ export const reset = () => {
 	requests = [];
 	seen.clear();
 	started.clear();
+	sentAt = 0;
 	dismissed = null;
 	lastShown = '';
 	seeded = false;

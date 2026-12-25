@@ -32,8 +32,8 @@ export const summaryOf = (visible) => {
 	const eps = episodesOf(lead);
 	const leadLine = eps ? `${titleOf(lead)} ${eps.done}/${eps.total}` : `${titleOf(lead)} ${stageShort(lead.etapa).toLowerCase()}`;
 	return {
-		title: `${open.length} a caminho`,
-		line: ready.length ? `${count(ready.length, 'pronto', 'prontos')} · ${leadLine}` : leadLine
+		title: [`${open.length} a caminho`, ready.length ? count(ready.length, 'pronto', 'prontos') : null].filter(Boolean).join(' · '),
+		line: leadLine
 	};
 };
 
@@ -50,7 +50,10 @@ const names = (list) => {
 
 // One passing notice for a burst of request news: several requests moving at once (a batch just
 // sent, two films finishing together) read as one line instead of a queue of banners.
-export const requestNotice = (events) => {
+export const requestNotice = (news) => {
+	// Something ready to play outranks a subtitle that arrived for another.
+	const someReady = news.some((e) => e.request.etapa === 'pronto' && !e.subtitleArrived);
+	const events = someReady ? news.filter((e) => !e.subtitleArrived) : news;
 	const byId = new Map();
 	events.forEach((e) => byId.set(e.request.pedido_id, e));
 	const list = [...byId.values()];

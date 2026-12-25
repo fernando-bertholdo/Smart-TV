@@ -57,7 +57,7 @@ export const isRequestPanelOpen = () => openCount > 0;
 
 // Local build: "Pedidos", opened from the capsule. One row per request still on its way or
 // finished in the last day; OK opens the title, Back closes.
-const RequestPanel = ({open, requests, onClose, onPick}) => {
+const RequestPanel = ({open, place, requests, onClose, onPick}) => {
 	const handleScrimClick = useDialogLayer({open, onClose, spotlightId: 'request-panel'});
 	useEffect(() => {
 		if (!open) return undefined;
@@ -69,7 +69,7 @@ const RequestPanel = ({open, requests, onClose, onPick}) => {
 	if (!open) return null;
 	return portal(
 		<div className={css.panelScrim} onClick={handleScrimClick}>
-			<ModalContainer spotlightId="request-panel" className={css.panel}>
+			<ModalContainer spotlightId="request-panel" className={css.panel} style={place}>
 				<div className={css.panelHeader}>Pedidos</div>
 				<div className={css.panelList}>
 					{requests.map((r, i) => <Row key={r.pedido_id} request={r} first={i === 0} onPick={onPick} />)}
