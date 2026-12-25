@@ -10,7 +10,7 @@ import {sourceThisDevicePlays} from '../services/playback';
 import {getDeviceCapabilities} from '../services/deviceProfile';
 import {watchVersions} from '../services/versionsLookup';
 import {isSeerrOnlyItem} from '../utils/seerrTarget';
-import {availableChips, chipsForSource, versionsProfileFor} from '../utils/qualityChips';
+import {availableChips, chipsForSource, showsHdr10Plus, versionsProfileFor} from '../utils/qualityChips';
 
 const NONE = {state: 'none', chips: [], others: 0};
 const PLAYABLE = ['Movie', 'Episode', 'Video', 'MusicVideo'];
@@ -31,7 +31,7 @@ const playedChips = (item) => {
 			const {source, capabilities} = await sourceThisDevicePlays(full);
 			return {
 				state: 'library',
-				chips: chipsForSource(source, {dolbyVision: capabilities?.dolbyVision}),
+				chips: chipsForSource(source, {dolbyVision: capabilities?.dolbyVision, hdr10Plus: showsHdr10Plus(capabilities)}),
 				others: Math.max(0, (full.MediaSources?.length || 0) - 1)
 			};
 		})().catch(() => {
@@ -70,7 +70,7 @@ const useQualityChips = (item, {enabled = true, delayMs = 0} = {}) => {
 					if (gone) return;
 					if (answer?.estado === 'buscando') setValue({state: 'searching', chips: [], others: 0});
 					else if (answer?.estado === 'pronto') {
-						const chips = availableChips(answer, profile);
+						const chips = availableChips(answer, profile, {dolbyVision: capabilities?.dolbyVision, hdr10Plus: showsHdr10Plus(capabilities)});
 						setValue(chips.length ? {state: 'available', chips, others: 0} : NONE);
 					} else setValue(NONE);
 				});
