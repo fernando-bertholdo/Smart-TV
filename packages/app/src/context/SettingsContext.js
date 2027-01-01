@@ -723,6 +723,14 @@ export function SettingsProvider({children}) {
 					stored.screensaverTimeout5min = true;
 					migrated = true;
 				}
+				// Fork: a title with several jobs on the person page came up once per job. Grouping is
+				// the default now, and a set saved with the old default off turns it on once; a later
+				// choice stays.
+				if (!stored.personPageGroupItemsOn) {
+					if (stored.personPageGroupItems === false) stored.personPageGroupItems = true;
+					stored.personPageGroupItemsOn = true;
+					migrated = true;
+				}
 				const hasExplicitHomeRowsStyle = Object.prototype.hasOwnProperty.call(stored, 'homeRowsStyle');
 				const mergedHomeRows = mergeHomeRows(stored.homeRows, {
 					seasonal: stored.seasonalRowEnabled === true,

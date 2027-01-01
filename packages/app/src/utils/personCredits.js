@@ -95,12 +95,23 @@ export const splitFilmography = (items, showsSection = SHOWS_EVERYTHING, sortOpt
 
 // What the person plays in each title rides along as the card's second line,
 // and the rest of the cast is let go. Several roles arrive one per line.
+// A crew job in the app's language. TMDB and Jellyfin name jobs in English only.
+export const crewJobLabel = (job) => (job ? $L({key: `crewJob.${job}`, value: job}) : job);
+
+// What the person did in each title rides along as the card's second line, and the rest of the
+// cast is let go. Several roles arrive one per line, and someone who directed and wrote a title is
+// listed once per job, so every one of them is kept, once. A character name is left as it is.
 export const withPersonRoles = (items, personId) => items.map(({People, ...item}) => {
-	const role = (People || [])
-		.filter((person) => person.Id === personId)
-		.map((person) => String(person.Role || '').split('\n').map((line) => line.trim()).filter(Boolean).join(', '))
-		.find(Boolean);
-	return role ? {...item, Subtitle: role} : item;
+	const roles = [];
+	(People || []).filter((person) => person.Id === personId).forEach((person) => {
+		const acting = !person.Type || person.Type === 'Actor' || person.Type === 'GuestStar';
+		const lines = String(person.Role || '').split('\n').map((line) => line.trim()).filter(Boolean);
+		lines.forEach((line) => {
+			const shown = acting ? line : crewJobLabel(line);
+			if (!roles.includes(shown)) roles.push(shown);
+		});
+	});
+	return roles.length > 0 ? {...item, Subtitle: roles.join(', ')} : item;
 });
 
 const creditTitle = (credit) => credit.title || credit.name || credit.originalTitle || credit.originalName || '';
@@ -138,13 +149,13 @@ export const groupCredits = (credits, isCrew = false) => {
 	for (const entries of byId.values()) {
 		const first = entries[0];
 		if (entries.length === 1) {
-			grouped.push(first);
+			grouped.push(isCrew && first.job ? {...first, job: crewJobLabel(first.job)} : first);
 			continue;
 		}
 
 		const roles = [];
 		for (const entry of entries) {
-			const role = isCrew ? (entry.job || entry.department) : entry.character;
+			const role = isCrew ? crewJobLabel(entry.job || entry.department) : entry.character;
 			if (role && roles.indexOf(role) === -1) roles.push(role);
 		}
 
@@ -162,5 +173,8 @@ export const sortCredits = (credits, sortOption = 'alphabetical') =>
 
 export const prepareCredits = (credits, {isCrew = false, group = false, sortOption = 'alphabetical'} = {}) => {
 	const usable = usableCredits(credits, isCrew);
-	return sortCredits(group ? groupCredits(usable, isCrew) : usable, sortOption);
+	const shaped = group
+		? groupCredits(usable, isCrew)
+		: usable.map((credit) => (isCrew && credit.job ? {...credit, job: crewJobLabel(credit.job)} : credit));
+	return sortCredits(shaped, sortOption);
 };

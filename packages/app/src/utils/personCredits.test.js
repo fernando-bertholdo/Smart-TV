@@ -1,4 +1,4 @@
-jest.mock('@enact/i18n/$L', () => ({__esModule: true, default: (str) => str}));
+jest.mock('@enact/i18n/$L', () => ({__esModule: true, default: (str) => (typeof str === 'object' ? str.value : str)}));
 
 import {
 	formatPersonDate,
@@ -205,6 +205,16 @@ describe('withPersonRoles', () => {
 	test('several roles read as one', () => {
 		const [item] = withPersonRoles([{Id: 'm1', People: [{Id: 'p1', Role: 'Wakka\nKimahri\n'}]}], 'p1');
 		expect(item.Subtitle).toBe('Wakka, Kimahri');
+	});
+
+	test('each job shows once, and a character name stays as written', () => {
+		const [item] = withPersonRoles([{Id: 'm1', People: [
+			{Id: 'p1', Role: 'Director', Type: 'Director'},
+			{Id: 'p1', Role: 'Writer', Type: 'Writer'},
+			{Id: 'p1', Role: 'Director', Type: 'Director'},
+			{Id: 'p1', Role: 'Director', Type: 'Actor'}
+		]}], 'p1');
+		expect(item.Subtitle).toBe('Director, Writer');
 	});
 
 	test('no role leaves the title without a subtitle', () => {

@@ -2487,5 +2487,21 @@
     "crewJob.Casting": "Elenco",
     "crewJob.Production Design": "Direção de arte",
     "crewJob.Costume Design": "Figurino",
-    "crewJob.Visual Effects": "Efeitos visuais"
+    "crewJob.Visual Effects": "Efeitos visuais",
+    "Born {date}": "Nasceu em {date}",
+    "Died {date}": "Morreu em {date}",
+    "Age {age}": "{age} anos",
+    "department.Acting": "Atuação",
+    "department.Directing": "Direção",
+    "department.Writing": "Roteiro",
+    "department.Production": "Produção",
+    "department.Sound": "Som",
+    "department.Camera": "Fotografia",
+    "department.Editing": "Montagem",
+    "department.Art": "Direção de arte",
+    "department.Costume & Make-Up": "Figurino e maquiagem",
+    "department.Visual Effects": "Efeitos visuais",
+    "department.Lighting": "Iluminação",
+    "department.Crew": "Equipe",
+    "department.Creator": "Criação"
 }

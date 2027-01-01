@@ -4,6 +4,7 @@ import Spottable from '@enact/spotlight/Spottable';
 import $L from '@enact/i18n/$L';
 import seerrApi from '../../services/seerrApi';
 import {useAuth} from '../../context/AuthContext';
+import {useSettings} from '../../context/SettingsContext';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import MediaRow from '../../components/MediaRow';
 import PersonDetailShell from '../../components/PersonDetailShell';
@@ -21,6 +22,7 @@ const SpottableDiv = Spottable('div');
 // Appearances/Crew tabs.
 const SeerrPerson = ({personId, personName, onClose, onSelectItem, onBack}) => {
 	const {serverUrl} = useAuth();
+	const {settings: {personPageGroupItems: group, personPageSortOption: sortOption}} = useSettings();
 	const [details, setDetails] = useState(null);
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState(null);
@@ -74,8 +76,9 @@ const SeerrPerson = ({personId, personName, onClose, onSelectItem, onBack}) => {
 		if (item?._seerrRaw) onSelectItem?.({...item._seerrRaw, libraryId: item._seerrLibraryId});
 	}, [onSelectItem]);
 
-	const appearances = useMemo(() => prepareCredits(rawCast, {isCrew: false}).map(normalizeMediaItem), [rawCast]);
-	const crewCredits = useMemo(() => prepareCredits(rawCrew, {isCrew: true}).map(normalizeMediaItem), [rawCrew]);
+	// Grouped and ordered the way the person page display options ask, as the library person page is.
+	const appearances = useMemo(() => prepareCredits(rawCast, {isCrew: false, group, sortOption}).map(normalizeMediaItem), [rawCast, group, sortOption]);
+	const crewCredits = useMemo(() => prepareCredits(rawCrew, {isCrew: true, group, sortOption}).map(normalizeMediaItem), [rawCrew, group, sortOption]);
 
 	const tabs = useMemo(() => {
 		const list = [];
@@ -134,7 +137,10 @@ const SeerrPerson = ({personId, personName, onClose, onSelectItem, onBack}) => {
 		? seerrApi.getImageUrl(details.profilePath, 'h632')
 		: details.libraryImageUrl || null;
 	const dateLines = personDateLines(details.birthday, details.deathday);
-	const knownFor = details.knownForDepartment ? `${$L('Known for:')} ${details.knownForDepartment}` : null;
+	const department = details.knownForDepartment
+		? $L({key: `department.${details.knownForDepartment}`, value: details.knownForDepartment})
+		: null;
+	const knownFor = department ? `${$L('Known for:')} ${department}` : null;
 
 	return (
 		<PersonDetailShell
