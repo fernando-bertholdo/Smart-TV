@@ -185,3 +185,16 @@ describe('availableFilters and passesFilter', () => {
 		expect(passesFilter(lib({Type: 'Person', Name: 'X'}), null)).toBe(true);
 	});
 });
+
+describe('withPersonTitles', () => {
+	const {withPersonTitles} = require('./searchRanking');
+	test('the person titles come after the library and before the other requests', () => {
+		const entries = [
+			{kind: 'jellyfin', item: {Id: 'a'}},
+			{kind: 'seerr', item: {id: 1, mediaType: 'movie'}}
+		];
+		const person = [{id: 2, mediaType: 'movie'}, {id: 3, mediaType: 'tv'}, {id: 1, mediaType: 'movie'}];
+		const result = withPersonTitles(entries, person, 'movie', new Set());
+		expect(result.map((e) => e.item.Id || e.item.id)).toEqual(['a', 2, 1]);
+	});
+});

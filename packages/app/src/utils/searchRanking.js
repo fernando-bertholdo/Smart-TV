@@ -139,6 +139,20 @@ export const mergedTypeTab = (group, seerrResults, mediaType, ownedIds) => [
 		.map((item) => ({kind: 'seerr', item}))
 ];
 
+// A named person's titles lead the Movies and Series tabs, since the library search does not find
+// them by the person's name, not even the ones the server has. A title the search already lists as a
+// library item keeps that card instead.
+export const withPersonTitles = (entries, personTitles, mediaType, ownedIds) => {
+	const shown = new Set(entries.filter((e) => e.kind === 'seerr').map((e) => String(e.item.id)));
+	const person = (personTitles || [])
+		.filter((item) => item.mediaType === mediaType && !ownedIds.has(String(item.id)) && !shown.has(String(item.id)))
+		.map((item) => ({kind: 'seerr', item}));
+	const personIds = new Set(person.map((e) => String(e.item.id)));
+	const library = entries.filter((e) => e.kind === 'jellyfin');
+	const rest = entries.filter((e) => e.kind === 'seerr' && !personIds.has(String(e.item.id)));
+	return [...library, ...person, ...rest];
+};
+
 // Four words or more read as a description ("filme de mafia do coppola"), where smart search leads.
 // A shorter query is usually a title, where the title matches lead.
 export const queryLooksDescriptive = (text) => (text || '').trim().split(/\s+/).filter(Boolean).length >= 4;

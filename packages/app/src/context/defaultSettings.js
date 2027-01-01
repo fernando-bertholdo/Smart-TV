@@ -112,7 +112,7 @@ export const defaultSettings = {
 	displayAudioAlbums: true,
 	audioSortOption: 'name',
 	personPageSortOption: 'alphabetical',
-	personPageGroupItems: false,
+	personPageGroupItems: true,
 	customHomeRows: [],
 	recentlyReleasedSeriesType: 'series',
 	mergeRadarrSonarrCalendars: false,

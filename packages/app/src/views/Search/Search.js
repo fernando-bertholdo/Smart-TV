@@ -30,6 +30,7 @@ import {
 	groupVersions,
 	libraryTmdbIds,
 	mergedTypeTab,
+	withPersonTitles,
 	passesFilter,
 	parseSearchIntent,
 	queryLooksDescriptive,
@@ -51,6 +52,8 @@ import {
 	shouldMountSearchRow
 } from './searchWindow';
 
+import {namedPerson, filmographyFor, roleFromCredits} from '../../utils/personSearch';
+import {awardCollectionIndex} from '../../utils/awardSearch';
 import css from './Search.module.less';
 import {handOverSearchReturn, noteSearchPick, takeSearchReturn} from './searchReturn';
 
@@ -172,6 +175,12 @@ const Search = ({onSelectItem, onSelectSeerrItem, onSelectPerson, onSelectGame, 
 	const [seerrResults, setSeerrResults] = useState(restored?.seerrResults ?? []);
 	const [gameResults, setGameResults] = useState(restored?.gameResults ?? []);
 	const [smartResults, setSmartResults] = useState(restored?.smartResults ?? NO_SMART_RESULTS);
+	// The person the query names ("wes and" is Wes Anderson) with their titles, and the award
+	// collection it names ("oscar melhor" is Oscar · Melhor Filme) with its titles.
+	const [personResult, setPersonResult] = useState(restored?.personResult ?? null);
+	const [awardResult, setAwardResult] = useState(restored?.awardResult ?? null);
+	const personIdRef = useRef(restored?.personResult?.id ?? null);
+	const awardIdRef = useRef(restored?.awardResult?.collection?.Id ?? null);
 	const [activeTab, setActiveTab] = useState(restored?.activeTab ?? 'all');
 	const [activeFilterId, setActiveFilterId] = useState(restored?.activeFilterId ?? null);
 	const [searchInputFocused, setSearchInputFocused] = useState(false);
@@ -181,7 +190,7 @@ const Search = ({onSelectItem, onSelectSeerrItem, onSelectPerson, onSelectGame, 
 	const [activeRowId, setActiveRowId] = useState(restored?.activeRowId ?? null);
 	const [visibleCardCounts, setVisibleCardCounts] = useState(restored?.visibleCardCounts ?? {});
 	const shownRef = useRef(null);
-	shownRef.current = {query, groups, seerrResults, gameResults, smartResults, activeTab, activeFilterId, activeRowId, visibleCardCounts};
+	shownRef.current = {query, groups, seerrResults, gameResults, smartResults, personResult, awardResult, activeTab, activeFilterId, activeRowId, visibleCardCounts};
 	const notePick = useCallback((node) => {
 		noteSearchPick(shownRef.current, node?.getAttribute?.('data-spotlight-id'));
 	}, []);
@@ -257,6 +266,10 @@ const Search = ({onSelectItem, onSelectSeerrItem, onSelectPerson, onSelectGame, 
 			setGroups([]);
 			setSeerrResults([]);
 			setGameResults([]);
+			personIdRef.current = null;
+			setPersonResult(null);
+			awardIdRef.current = null;
+			setAwardResult(null);
 			setActiveRowId(null);
 			setVisibleCardCounts({});
 			return;
@@ -301,6 +314,29 @@ const Search = ({onSelectItem, onSelectSeerrItem, onSelectPerson, onSelectGame, 
 				setGroups(groupSearchResults(all).map((g) => ({...g, items: rankLibraryItems(g.items, queryIntent)})));
 			};
 			showResults(people || []);
+			// An award query opens the collection it names.
+			const collections = items.filter((item) => item.Type === 'BoxSet');
+			const awardIndex = isStudioQuery ? null : awardCollectionIndex(q, collections.map((c) => c.Name));
+			const awardPick = awardIndex === null ? null : collections[awardIndex];
+			if (!awardPick) {
+				awardIdRef.current = null;
+				setAwardResult(null);
+			} else if (awardIdRef.current !== awardPick.Id) {
+				awardIdRef.current = awardPick.Id;
+				setAwardResult(null);
+				api.getItems({
+					ParentId: awardPick.Id,
+					IncludeItemTypes: 'Movie,Series',
+					SortBy: 'ProductionYear,SortName',
+					SortOrder: 'Descending',
+					Limit: 40,
+					Fields: 'PrimaryImageAspectRatio,ProductionYear,ProviderIds'
+				}).then((res) => {
+					if (requestId !== requestIdRef.current || awardIdRef.current !== awardPick.Id) return;
+					const titles = withoutBlockedItems(res?.Items || []);
+					if (titles.length > 0) setAwardResult({collection: awardPick, titles});
+				}).catch(() => {});
+			}
 			if (people === null) {
 				peoplePromise.then((found) => {
 					if (found.length === 0 || requestId !== requestIdRef.current) return;
@@ -330,6 +366,20 @@ const Search = ({onSelectItem, onSelectSeerrItem, onSelectPerson, onSelectGame, 
 					if (requestId !== requestIdRef.current) return;
 					const filtered = rankSeerrResults((res.results || []).filter((r) => r.mediaType !== 'person'), queryIntent).slice(0, SEERR_CAP);
 					setSeerrResults(filtered);
+					// A query that names a person shows what they directed or starred in first.
+					const named = namedPerson(searchText, res.results || []);
+					if (!named) {
+						personIdRef.current = null;
+						setPersonResult(null);
+					} else if (personIdRef.current !== named.id) {
+						personIdRef.current = named.id;
+						setPersonResult(null);
+						seerrApi.getPersonCombinedCredits(named.id).then((credits) => {
+							if (requestId !== requestIdRef.current || personIdRef.current !== named.id) return;
+							const titles = filmographyFor(credits);
+							if (titles.length > 0) setPersonResult({id: named.id, name: named.name, role: roleFromCredits(credits), titles});
+						}).catch(() => {});
+					}
 					if (preferRequests && filtered.length > 0) {
 						// Requests arrive after the rest, so the search moves over to them unless another tab was picked.
 						onRequestsRef.current = true;
@@ -341,6 +391,8 @@ const Search = ({onSelectItem, onSelectSeerrItem, onSelectPerson, onSelectGame, 
 				}).catch((err) => console.error('Seerr search failed:', err));
 			} else {
 				setSeerrResults([]);
+				personIdRef.current = null;
+				setPersonResult(null);
 			}
 
 			if (gameLibrariesRef.current.length > 0 && !isStudioQuery) {
@@ -479,6 +531,14 @@ const Search = ({onSelectItem, onSelectSeerrItem, onSelectPerson, onSelectGame, 
 	const shownSeerr = useMemo(() => (activeFilter
 		? seerrResults.filter((item) => passesFilter({kind: 'seerr', item}, activeFilter))
 		: seerrResults), [seerrResults, activeFilter]);
+	const personTitles = useMemo(() => {
+		const titles = personResult?.titles || [];
+		return activeFilter ? titles.filter((item) => passesFilter({kind: 'seerr', item}, activeFilter)) : titles;
+	}, [personResult, activeFilter]);
+	const awardTitles = useMemo(() => {
+		const titles = awardResult?.titles || [];
+		return activeFilter ? titles.filter((item) => passesFilter({kind: 'jellyfin', item}, activeFilter)) : titles;
+	}, [awardResult, activeFilter]);
 	// The rows show one card per title, with its remakes folded in; the To request tab lists them all.
 	const seerrRow = useMemo(() => groupVersions(shownSeerr), [shownSeerr]);
 
@@ -486,14 +546,17 @@ const Search = ({onSelectItem, onSelectSeerrItem, onSelectPerson, onSelectGame, 
 	// Each Movies and Series tab, with the library items first and then what can be requested.
 	const mergedTabs = useMemo(() => MERGED_TABS.map((tab) => ({
 		...tab,
-		items: mergedTypeTab(shownGroups.find((g) => g.key === tab.key), shownSeerr, tab.mediaType, ownedTmdbIds)
-	})).filter((tab) => tab.items.length > 0), [shownGroups, shownSeerr, ownedTmdbIds]);
+		items: withPersonTitles(
+			mergedTypeTab(shownGroups.find((g) => g.key === tab.key), shownSeerr, tab.mediaType, ownedTmdbIds),
+			personTitles, tab.mediaType, ownedTmdbIds
+		)
+	})).filter((tab) => tab.items.length > 0), [shownGroups, shownSeerr, ownedTmdbIds, personTitles]);
 	const requestLabel = $L('To request');
 
 	const totalCount = useMemo(() => (
 		shownGroups.reduce((sum, g) => sum + g.items.length, 0) + shownSeerr.length + gameResults.length +
-		smartResults.items.length + smartResults.seerr.length
-	), [shownGroups, shownSeerr, gameResults, smartResults]);
+		smartResults.items.length + smartResults.seerr.length + personTitles.length + awardTitles.length
+	), [shownGroups, shownSeerr, gameResults, smartResults, personTitles, awardTitles]);
 
 	// All, then by kind: Movies and Series hold the library and what can be requested together, the
 	// other kinds follow, and every request result also sits under To request.
@@ -528,6 +591,11 @@ const Search = ({onSelectItem, onSelectSeerrItem, onSelectPerson, onSelectGame, 
 		}
 		const smartFirst = queryLooksDescriptive(query);
 		const rows = [];
+		if (awardTitles.length > 0) rows.push({id: 'award', title: awardResult.collection.Name, items: awardTitles, kind: 'jellyfin'});
+		if (personTitles.length > 0) {
+			const title = personResult.role === 'directing' ? $L('Directed by {name}') : $L('With {name}');
+			rows.push({id: 'person', title: title.replace('{name}', personResult.name), items: personTitles, kind: 'seerr'});
+		}
 		if (topRow.length > 0) rows.push({id: 'top', title: $L('Top results'), items: topRow, kind: 'mixed'});
 		if (smartFirst) rows.push(...smartRows);
 		shownGroups.forEach((g) => rows.push({id: g.key, title: g.title, items: g.items, kind: 'jellyfin'}));
@@ -535,7 +603,7 @@ const Search = ({onSelectItem, onSelectSeerrItem, onSelectPerson, onSelectGame, 
 		if (!smartFirst) rows.push(...smartRows);
 		if (gameResults.length > 0) rows.push({id: 'games', title: $L('Games'), items: gameResults, kind: 'game'});
 		return rows;
-	}, [shownGroups, seerrRow, gameResults, seerrLabel, requestLabel, smartResults, topRow, query]);
+	}, [shownGroups, seerrRow, gameResults, seerrLabel, requestLabel, smartResults, topRow, query, awardTitles, awardResult, personTitles, personResult]);
 
 	const activeRowIndex = useMemo(
 		() => Math.max(0, allRows.findIndex((row) => row.id === activeRowId)),
@@ -711,12 +779,12 @@ const Search = ({onSelectItem, onSelectSeerrItem, onSelectPerson, onSelectGame, 
 	}, [onSelectItem, onSelectPerson, onPlayChannel]);
 
 	const jellyfinItemById = useCallback((id) => {
-		for (const items of [smartResults.items, ...groups.map((group) => group.items)]) {
+		for (const items of [smartResults.items, awardResult?.titles || [], ...groups.map((group) => group.items)]) {
 			const item = items.find((i) => i.Id === id);
 			if (item) return item;
 		}
 		return null;
-	}, [groups, smartResults]);
+	}, [groups, smartResults, awardResult]);
 
 	// One click handler for every card keeps a stable reference across the grid
 	// instead of a closure per card.
@@ -727,13 +795,13 @@ const Search = ({onSelectItem, onSelectSeerrItem, onSelectPerson, onSelectGame, 
 			// The route the discover and browse rows take. It opens the real library
 			// item when Seerr already has one for the title, and the screen that can
 			// request it when it does not.
-			const item = [...seerrResults, ...smartResults.seerr].find((i) => String(i.id) === id && i.mediaType === mediaType);
+			const item = [...seerrResults, ...smartResults.seerr, ...(personResult?.titles || [])].find((i) => String(i.id) === id && i.mediaType === mediaType);
 			if (item) onSelectSeerrItem?.(item);
 			return;
 		}
 		const libraryItem = jellyfinItemById(id);
 		if (libraryItem) handleSelectJellyfin(libraryItem);
-	}, [notePick, jellyfinItemById, seerrResults, smartResults, onSelectSeerrItem, handleSelectJellyfin]);
+	}, [notePick, jellyfinItemById, seerrResults, smartResults, personResult, onSelectSeerrItem, handleSelectJellyfin]);
 
 	const handleGameSelect = useCallback((game) => {
 		notePick(typeof document === 'undefined' ? null : document.activeElement);
