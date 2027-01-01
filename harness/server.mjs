@@ -23,6 +23,13 @@ export function premios(file){const db=JSON.parse(fs.readFileSync(file,'utf8'));
  const type=u.searchParams.get('type')||'movie'; const m=u.pathname.match(/\/v1\/premios\/(\d+)/);
  fs.appendFileSync(LOG,'PREMIOS '+q.url.slice(0,120)+'\n');
  if(m){const e=db[type+':'+m[1]];s.statusCode=e?200:404;s.end(JSON.stringify(e||{}));return true}
- const out={};(u.searchParams.get('tmdb')||'').split(',').forEach(id=>{const e=db[type+':'+id];if(e)out[id]={card:e.card,short:e.short,badge:e.badge,line1:e.line1,line2:e.line2,headline:e.headline,seal:e.seal}});
+ const out={};(u.searchParams.get('tmdb')||'').split(',').forEach(id=>{const e=db[type+':'+id];if(e)out[id]={card:e.card,short:e.short,badge:e.badge,line1:e.line1,line2:e.line2,headline:e.headline,seal:e.seal,icon:e.icon}});
  s.end(JSON.stringify({items:out}));return true}}
-if(process.argv[1].endsWith('server.mjs')){start(8080,DIST);start(8096,null);start(8097,null,premios(process.env.PREMIOS||'/home/claude/h/syn/premios.json'));console.log('up')}
+export function search(){const all=fs.readdirSync(FX).filter(f=>/^GET_Items_[0-9a-f]{32}\.json$/.test(f)).map(f=>JSON.parse(fs.readFileSync(path.join(FX,f),'utf8')));
+ const norm=t=>(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+ return (q,s,u)=>{const t=u.searchParams.get('searchTerm')||u.searchParams.get('SearchTerm'); if(!t||!/Items$/.test(u.pathname))return false;
+  const types=(u.searchParams.get('IncludeItemTypes')||u.searchParams.get('includeItemTypes')||'').split(',').filter(Boolean);
+  const hits=all.filter(i=>norm(i.Name).includes(norm(t))||norm(t)==='todos').filter(i=>!types.length||types.includes(i.Type));
+  fs.appendFileSync(LOG,'SEARCH '+q.url.slice(0,140)+' -> '+hits.length+'\n');
+  s.setHeader('Content-Type','application/json');s.end(JSON.stringify({Items:hits,TotalRecordCount:hits.length}));return true}}
+if(process.argv[1].endsWith('server.mjs')){start(8080,DIST);start(8096,null,search());start(8097,null,premios(process.env.PREMIOS||'/home/claude/h/syn/premios.json'));console.log('up')}

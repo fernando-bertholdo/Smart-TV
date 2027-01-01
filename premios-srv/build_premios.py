@@ -167,7 +167,8 @@ def build(aw, types):
         line2 = ' · '.join(bits)
         gl = [g for g in gl if g['awards']]
         gl.sort(key=lambda g: (-F[[k for k, v in CEREMONY.items() if v == g['ceremony']][0]][2], -(g['year'] or 0)))
-        out[f'{t[0]}:{t[1]}'] = {'card': card, 'short': short, 'seal': {'top': seal_top, 'main': seal_main, 'sub': seal_sub}, 'badge': short, 'line1': line1, 'line2': line2,
+        out[f'{t[0]}:{t[1]}'] = {'card': card, 'short': short, 'seal': {'top': seal_top, 'main': seal_main, 'sub': seal_sub},
+                                 'icon': ({'kind': main, 'won': nw[main] > 0, 'n': nw[main] or nn[main]} if main in ('oscar', 'emmy') else None), 'badge': short, 'line1': line1, 'line2': line2,
                                  'wins': sum(nw.values()), 'noms': sum(nn.values()), 'groups': gl}
     return out
 
