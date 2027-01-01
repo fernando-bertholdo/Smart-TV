@@ -19,6 +19,7 @@ const MAX_IDS = 200;
 const memory = new Map();          // "movie:680" -> entry | null
 const listeners = new Set();
 let pending = new Map();           // type -> Set(ids)
+const inFlight = new Set();        // keys asked and not answered yet
 let timer = null;
 let loadedLocal = false;
 
@@ -53,7 +54,7 @@ const saveLocal = () => {
 	saveTimer = setTimeout(() => {
 		try {
 			const items = {};
-			memory.forEach((v, k) => { items[k] = v ? {card: v.card, short: v.short, badge: v.badge, seal: v.seal, line1: v.line1, line2: v.line2} : null; });
+			memory.forEach((v, k) => { items[k] = v ? {card: v.card, short: v.short, badge: v.badge, seal: v.seal, icon: v.icon, line1: v.line1, line2: v.line2} : null; });
 			localStorage.setItem(LS_KEY, JSON.stringify({at: Date.now(), items}));
 		} catch (e) {
 			// Storage full: keep the memory copy only.
@@ -62,7 +63,7 @@ const saveLocal = () => {
 };
 
 export const titleKey = (item) => {
-	if (!item) return null;
+	if (!item || item.Type === 'Episode' || item.Type === 'Season') return null;
 	const ids = item.ProviderIds || {};
 	const tmdb = item._tmdbId || ids.Tmdb || ids.tmdb || (item._seerr && item.id);
 	if (!tmdb) return null;
@@ -81,6 +82,7 @@ const flush = async () => {
 		const ids = Array.from(set);
 		for (let i = 0; i < ids.length; i += MAX_IDS) {
 			const chunk = ids.slice(i, i + MAX_IDS);
+			chunk.forEach((id) => inFlight.add(`${type}:${id}`));
 			try {
 				const res = await fetch(`${base}/premios?type=${type}&tmdb=${chunk.join(',')}`, {headers: {Authorization: `MediaBrowser Token="${token}"`}});
 				const data = res.ok ? await res.json() : null;
@@ -89,6 +91,7 @@ const flush = async () => {
 			} catch (e) {
 				chunk.forEach((id) => memory.set(`${type}:${id}`, null));
 			}
+			chunk.forEach((id) => inFlight.delete(`${type}:${id}`));
 		}
 	}
 	saveLocal();
@@ -101,7 +104,7 @@ export const requestAwards = (items) => {
 	let added = false;
 	(items || []).forEach((item) => {
 		const key = titleKey(item);
-		if (!key || memory.has(key)) return;
+		if (!key || memory.has(key) || inFlight.has(key)) return;
 		const [type, id] = key.split(':');
 		if (!pending.has(type)) pending.set(type, new Set());
 		if (!pending.get(type).has(id)) { pending.get(type).add(id); added = true; }

@@ -20,6 +20,7 @@ import {useMediaPreviewSlot} from './MediaPreviewContext';
 import {serverNameCorner} from './serverNameCorner';
 import {episodeArtwork, requestedArtwork} from './cardArtwork';
 import MergedServerBadge from '../MergedServerBadge';
+import AwardIcon, {awardIconVariant} from '../AwardIcon/AwardIcon';
 
 import css from './MediaCard.module.less';
 
@@ -348,6 +349,7 @@ const MediaCard = ({item, serverUrl, cardType = 'portrait', rowImageType = 'post
 						<AnimeCardPill item={item} serverUrl={itemServerUrl} hasProgressBar={showIndicators && progress > 0} />
 						{/* A title several servers hold says how many instead of naming one. */}
 						<MergedServerBadge item={item} aboveProgress={showIndicators && progress > 0} />
+						{awardIconVariant() !== 'legenda' && <AwardIcon item={item} hasProgress={showIndicators && progress > 0} />}
 						{posterLabels && (
 							<PosterLabels
 								item={item}
@@ -377,7 +379,7 @@ const MediaCard = ({item, serverUrl, cardType = 'portrait', rowImageType = 'post
 				) : secondLine ? (
 					<>
 						{line(css.title, displayTitle)}
-						{line(css.episodeInfo, secondLine)}
+						<div className={css.awardLineWrap}>{line(css.episodeInfo, secondLine)}{awardIconVariant() === 'legenda' && <AwardIcon item={item} variant="legenda" />}</div>
 					</>
 				) : (
 					line(css.title, displayTitle)

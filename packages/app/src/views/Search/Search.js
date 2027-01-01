@@ -19,6 +19,7 @@ import ProxiedImage from '../../components/ProxiedImage';
 import DetailsTabBar from '../../components/DetailsTabBar';
 import GameCard from '../../components/GameCard';
 import PosterLabels from '../../components/PosterLabels';
+import AwardIcon, {awardIconVariant} from '../../components/AwardIcon/AwardIcon';
 import {KEYS} from '../../utils/keys';
 import {getImageUrl} from '../../utils/helpers';
 import {showsWatchedCheck} from '../../utils/playedState';
@@ -781,9 +782,10 @@ const Search = ({onSelectItem, onSelectSeerrItem, onSelectPerson, onSelectGame, 
 						serverUrl={itemServerUrl}
 						topRight={showsWatchedCheck(item) || (unifiedMode && item._serverName && !hasMergedCopies(item)) ? 40 : 8}
 					/>
+					{awardIconVariant() !== 'legenda' && <AwardIcon item={item} />}
 				</div>
 				<div className={css.cardTitle}>{item.Name}</div>
-				<div className={css.cardSubtitle}>{jellyfinSubtitle(item)}</div>
+				<div className={css.cardSubtitle}>{jellyfinSubtitle(item)}{awardIconVariant() === 'legenda' && <AwardIcon item={item} variant="legenda" />}</div>
 			</SpottableDiv>
 		);
 	}, [serverUrl, unifiedMode, handleCardClick]);
@@ -806,9 +808,10 @@ const Search = ({onSelectItem, onSelectSeerrItem, onSelectPerson, onSelectGame, 
 					{imageUrl
 						? <ProxiedImage className={css.cardImage} src={imageUrl} alt={item.title || item.name} />
 						: <div className={css.cardPlaceholder}>{item.mediaType === 'movie' ? '🎬' : '📺'}</div>}
+					{awardIconVariant() !== 'legenda' && <AwardIcon item={{_tmdbId: item.id, mediaType: item.mediaType}} />}
 				</div>
 				<div className={css.cardTitle}>{item.title || item.name}</div>
-				<div className={css.cardSubtitle}>{versionsLine(year, item._otherVersions?.length || 0)}</div>
+				<div className={css.cardSubtitle}>{versionsLine(year, item._otherVersions?.length || 0)}{awardIconVariant() === 'legenda' && <AwardIcon item={{_tmdbId: item.id, mediaType: item.mediaType}} variant="legenda" />}</div>
 			</SpottableDiv>
 		);
 	}, [seerrApi, handleCardClick]);

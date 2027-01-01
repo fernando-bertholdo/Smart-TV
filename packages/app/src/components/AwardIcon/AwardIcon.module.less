@@ -1,0 +1,87 @@
+// Tiny award mark on a card (prototype). Gold = won, pale silver = nominated only.
+.mark {
+	position: absolute;
+	right: 8px;
+	bottom: 8px;
+	z-index: 3;
+	display: inline-flex;
+	align-items: center;
+	pointer-events: none;
+	color: #e7c35a;
+}
+.won { color: #e7c35a; }
+.nominated { color: #cfc9ba; }
+.aboveProgress { bottom: 16px; }
+
+.glyph {
+	width: 12px;
+	height: 21px;
+	fill: currentColor;
+	flex: none;
+}
+.count {
+	margin-left: 2px;
+	font-size: 15px;
+	font-weight: 800;
+	line-height: 1;
+	color: currentColor;
+}
+
+// A: small dark chip in the corner.
+.canto {
+	height: 30px;
+	min-width: 30px;
+	padding: 0 8px;
+	gap: 3px;
+	justify-content: center;
+	border-radius: 14px;
+	background: rgba(8, 9, 12, 0.72);
+	box-shadow: 0 0 0 1px rgba(231, 195, 90, 0.35);
+	&.nominated { box-shadow: 0 0 0 1px rgba(207, 201, 186, 0.3); }
+}
+
+// B: just the figure, with a shadow, no chip and no count.
+.mini {
+	top: 10px;
+	left: 10px;
+	right: auto;
+	bottom: auto;
+	.glyph {
+		width: 14px;
+		height: 25px;
+		filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.9)) drop-shadow(0 0 6px rgba(0, 0, 0, 0.6));
+	}
+}
+
+// C: laurels around the figure and the count, on a dark pill.
+.louro {
+	height: 30px;
+	padding: 0 4px;
+	border-radius: 15px;
+	background: rgba(8, 9, 12, 0.72);
+	.glyph { width: 10px; height: 18px; }
+	.count { font-size: 14px; margin: 0 1px 0 1px; }
+}
+.wreath {
+	display: block;
+	width: 10px;
+	height: 22px;
+	background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%228%208%2052%20104%22%3E%3Cg%20fill%3D%22%23d9b45a%22%3E%3Cpath%20d%3D%22M49.6%2C98.6%20A40%2C40%200%200%201%2049.6%2C21.4%22%20fill%3D%22none%22%20stroke%3D%22%23d9b45a%22%20stroke-width%3D%221.6%22/%3E%3Cpath%20d%3D%22M0%2C-10%20C4.2%2C-4%204.2%2C4%200%2C10%20C-4.2%2C4%20-4.2%2C-4%200%2C-10Z%22%20transform%3D%22translate%2842.4%20103.6%29%20rotate%28-196%29%22/%3E%3Cpath%20d%3D%22M0%2C-10%20C4.2%2C-4%204.2%2C4%200%2C10%20C-4.2%2C4%20-4.2%2C-4%200%2C-10Z%22%20transform%3D%22translate%2847.6%2090.6%29%20rotate%28-120%29%22/%3E%3Cpath%20d%3D%22M0%2C-10%20C4.2%2C-4%204.2%2C4%200%2C10%20C-4.2%2C4%20-4.2%2C-4%200%2C-10Z%22%20transform%3D%22translate%2827.9%2094.4%29%20rotate%28-175%29%22/%3E%3Cpath%20d%3D%22M0%2C-10%20C4.2%2C-4%204.2%2C4%200%2C10%20C-4.2%2C4%20-4.2%2C-4%200%2C-10Z%22%20transform%3D%22translate%2837.5%2084.1%29%20rotate%28-99%29%22/%3E%3Cpath%20d%3D%22M0%2C-10%20C4.2%2C-4%204.2%2C4%200%2C10%20C-4.2%2C4%20-4.2%2C-4%200%2C-10Z%22%20transform%3D%22translate%2817.8%2080.6%29%20rotate%28-154%29%22/%3E%3Cpath%20d%3D%22M0%2C-10%20C4.2%2C-4%204.2%2C4%200%2C10%20C-4.2%2C4%20-4.2%2C-4%200%2C-10Z%22%20transform%3D%22translate%2830.3%2074.5%29%20rotate%28-78%29%22/%3E%3Cpath%20d%3D%22M0%2C-10%20C4.2%2C-4%204.2%2C4%200%2C10%20C-4.2%2C4%20-4.2%2C-4%200%2C-10Z%22%20transform%3D%22translate%2813.2%2064.1%29%20rotate%28-133%29%22/%3E%3Cpath%20d%3D%22M0%2C-10%20C4.2%2C-4%204.2%2C4%200%2C10%20C-4.2%2C4%20-4.2%2C-4%200%2C-10Z%22%20transform%3D%22translate%2827.1%2062.9%29%20rotate%28-57%29%22/%3E%3Cpath%20d%3D%22M0%2C-10%20C4.2%2C-4%204.2%2C4%200%2C10%20C-4.2%2C4%20-4.2%2C-4%200%2C-10Z%22%20transform%3D%22translate%2814.8%2047.0%29%20rotate%28-112%29%22/%3E%3Cpath%20d%3D%22M0%2C-10%20C4.2%2C-4%204.2%2C4%200%2C10%20C-4.2%2C4%20-4.2%2C-4%200%2C-10Z%22%20transform%3D%22translate%2828.3%2050.9%29%20rotate%28-36%29%22/%3E%3Cpath%20d%3D%22M0%2C-10%20C4.2%2C-4%204.2%2C4%200%2C10%20C-4.2%2C4%20-4.2%2C-4%200%2C-10Z%22%20transform%3D%22translate%2822.5%2031.7%29%20rotate%28-91%29%22/%3E%3Cpath%20d%3D%22M0%2C-10%20C4.2%2C-4%204.2%2C4%200%2C10%20C-4.2%2C4%20-4.2%2C-4%200%2C-10Z%22%20transform%3D%22translate%2833.6%2040.1%29%20rotate%28-15%29%22/%3E%3Cpath%20d%3D%22M0%2C-10%20C4.2%2C-4%204.2%2C4%200%2C10%20C-4.2%2C4%20-4.2%2C-4%200%2C-10Z%22%20transform%3D%22translate%2835.1%2020.1%29%20rotate%28-70%29%22/%3E%3Cpath%20d%3D%22M0%2C-10%20C4.2%2C-4%204.2%2C4%200%2C10%20C-4.2%2C4%20-4.2%2C-4%200%2C-10Z%22%20transform%3D%22translate%2842.5%2032.0%29%20rotate%286%29%22/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
+}
+.nominated .wreath { opacity: 0.55; filter: grayscale(1) brightness(1.6); }
+.wreathR { transform: scaleX(-1); }
+
+// D: inline, after the year under the card.
+.legenda {
+	position: static;
+	margin-left: 8px;
+	vertical-align: -3px;
+	.glyph { width: 11px; height: 19px; }
+	.count { font-size: 15px; margin-left: 4px; }
+}
+
+.glyphWide { width: 16px; }
+.arms { fill: rgba(0, 0, 0, 0.35); }
+.mini .glyphWide { width: 18px; }
+
+.mini.belowTopLeft { top: 50px; }
