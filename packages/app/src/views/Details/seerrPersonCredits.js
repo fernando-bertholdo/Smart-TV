@@ -1,3 +1,4 @@
+import $L from '@enact/i18n/$L';
 import * as seerrApi from '../../services/seerrApi';
 import {normalizeMediaItem} from '../../utils/seerrHomeRows';
 import {sortCredits} from '../../utils/personCredits';
@@ -8,7 +9,12 @@ const EXCLUDED_JOBS = new Set(['thanks', 'special thanks']);
 const posterOf = (credit) => credit.poster_path || credit.posterPath;
 
 // The part of a credit worth naming: what a crew member did, or who an actor played.
-const creditPart = (credit, isCrew) => (isCrew ? (credit.job || credit.department) : credit.character);
+// TMDB names crew jobs in English only, so each goes through the app's strings.
+const creditPart = (credit, isCrew) => {
+	if (!isCrew) return credit.character;
+	const job = credit.job || credit.department;
+	return job ? $L({key: `crewJob.${job}`, value: job}) : job;
+};
 
 // Seerr lists a title once per credit, so somebody who wrote and directed the same film comes
 // back twice. Folds the repeats into one entry naming everything they did on it.
