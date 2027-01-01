@@ -54,6 +54,8 @@ import {
 
 import {namedPerson, filmographyFor, roleFromCredits} from '../../utils/personSearch';
 import {awardCollectionIndex} from '../../utils/awardSearch';
+import {serverSearchRows, serverPerson, suggestionNames} from '../../utils/serverSearch';
+import {uiLocale} from '../../utils/uiLocale';
 import css from './Search.module.less';
 import {handOverSearchReturn, noteSearchPick, takeSearchReturn} from './searchReturn';
 
@@ -103,8 +105,8 @@ const SearchIcon = () => (
 // The Movies and Series tabs also hold what can be requested, so each pairs a library group with a
 // Seerr media type.
 const MERGED_TABS = [
-	{key: 'movies', mediaType: 'movie', title: () => $L('Movies')},
-	{key: 'series', mediaType: 'tv', title: () => $L('Series')}
+	{key: 'movies', mediaType: 'movie', libraryType: 'Movie', title: () => $L('Movies')},
+	{key: 'series', mediaType: 'tv', libraryType: 'Series', title: () => $L('Series')}
 ];
 
 const cardSizeClass = (type) => {
@@ -181,6 +183,10 @@ const Search = ({onSelectItem, onSelectSeerrItem, onSelectPerson, onSelectGame, 
 	const [awardResult, setAwardResult] = useState(restored?.awardResult ?? null);
 	const personIdRef = useRef(restored?.personResult?.id ?? null);
 	const awardIdRef = useRef(restored?.awardResult?.collection?.Id ?? null);
+	// The rows the server read from the query. Once it answers, they stand in for the app's own
+	// person and award lookups, which stay for a server without them.
+	const [serverRows, setServerRows] = useState(restored?.serverRows ?? []);
+	const serverAnsweredRef = useRef(null);
 	const [activeTab, setActiveTab] = useState(restored?.activeTab ?? 'all');
 	const [activeFilterId, setActiveFilterId] = useState(restored?.activeFilterId ?? null);
 	const [searchInputFocused, setSearchInputFocused] = useState(false);
@@ -190,7 +196,7 @@ const Search = ({onSelectItem, onSelectSeerrItem, onSelectPerson, onSelectGame, 
 	const [activeRowId, setActiveRowId] = useState(restored?.activeRowId ?? null);
 	const [visibleCardCounts, setVisibleCardCounts] = useState(restored?.visibleCardCounts ?? {});
 	const shownRef = useRef(null);
-	shownRef.current = {query, groups, seerrResults, gameResults, smartResults, personResult, awardResult, activeTab, activeFilterId, activeRowId, visibleCardCounts};
+	shownRef.current = {query, groups, seerrResults, gameResults, smartResults, personResult, awardResult, serverRows, activeTab, activeFilterId, activeRowId, visibleCardCounts};
 	const notePick = useCallback((node) => {
 		noteSearchPick(shownRef.current, node?.getAttribute?.('data-spotlight-id'));
 	}, []);
@@ -270,6 +276,7 @@ const Search = ({onSelectItem, onSelectSeerrItem, onSelectPerson, onSelectGame, 
 			setPersonResult(null);
 			awardIdRef.current = null;
 			setAwardResult(null);
+			setServerRows([]);
 			setActiveRowId(null);
 			setVisibleCardCounts({});
 			return;
@@ -281,6 +288,29 @@ const Search = ({onSelectItem, onSelectSeerrItem, onSelectPerson, onSelectGame, 
 		const queryIntent = isStudioQuery ? {text: q, year: null, type: null, anime: false} : parseSearchIntent(q);
 		const searchText = queryIntent.text;
 		setIsLoading(true);
+		serverAnsweredRef.current = null;
+		const serverRead = () => serverAnsweredRef.current === requestId;
+		if (settings.useMoonfinPlugin && typeof api.searchUnderstand === 'function' && !isStudioQuery) {
+			api.searchUnderstand(q, uiLocale()).then((answer) => {
+				if (requestId !== requestIdRef.current) return;
+				if (!Array.isArray(answer?.Rows)) {
+					setServerRows([]);
+					return;
+				}
+				serverAnsweredRef.current = requestId;
+				const rows = serverSearchRows(answer, {includeSeerr: seerrEnabled && !isKidsMode(settings)});
+				setServerRows(rows);
+				awardIdRef.current = null;
+				setAwardResult(null);
+				const person = serverPerson(rows);
+				personIdRef.current = person?.id ?? null;
+				setPersonResult(person);
+			}).catch(() => {
+				if (requestId === requestIdRef.current) setServerRows([]);
+			});
+		} else {
+			setServerRows([]);
+		}
 
 		try {
 			// A people search that fails leaves the other results alone.
@@ -318,7 +348,9 @@ const Search = ({onSelectItem, onSelectSeerrItem, onSelectPerson, onSelectGame, 
 			const collections = items.filter((item) => item.Type === 'BoxSet');
 			const awardIndex = isStudioQuery ? null : awardCollectionIndex(q, collections.map((c) => c.Name));
 			const awardPick = awardIndex === null ? null : collections[awardIndex];
-			if (!awardPick) {
+			if (serverRead()) {
+				// The server's rows already answer it.
+			} else if (!awardPick) {
 				awardIdRef.current = null;
 				setAwardResult(null);
 			} else if (awardIdRef.current !== awardPick.Id) {
@@ -332,7 +364,7 @@ const Search = ({onSelectItem, onSelectSeerrItem, onSelectPerson, onSelectGame, 
 					Limit: 40,
 					Fields: 'PrimaryImageAspectRatio,ProductionYear,ProviderIds'
 				}).then((res) => {
-					if (requestId !== requestIdRef.current || awardIdRef.current !== awardPick.Id) return;
+					if (requestId !== requestIdRef.current || awardIdRef.current !== awardPick.Id || serverRead()) return;
 					const titles = withoutBlockedItems(res?.Items || []);
 					if (titles.length > 0) setAwardResult({collection: awardPick, titles});
 				}).catch(() => {});
@@ -368,14 +400,16 @@ const Search = ({onSelectItem, onSelectSeerrItem, onSelectPerson, onSelectGame, 
 					setSeerrResults(filtered);
 					// A query that names a person shows what they directed or starred in first.
 					const named = namedPerson(searchText, res.results || []);
-					if (!named) {
+					if (serverRead()) {
+						// The server's rows already answer it.
+					} else if (!named) {
 						personIdRef.current = null;
 						setPersonResult(null);
 					} else if (personIdRef.current !== named.id) {
 						personIdRef.current = named.id;
 						setPersonResult(null);
 						seerrApi.getPersonCombinedCredits(named.id).then((credits) => {
-							if (requestId !== requestIdRef.current || personIdRef.current !== named.id) return;
+							if (requestId !== requestIdRef.current || personIdRef.current !== named.id || serverRead()) return;
 							const titles = filmographyFor(credits);
 							if (titles.length > 0) setPersonResult({id: named.id, name: named.name, role: roleFromCredits(credits), titles});
 						}).catch(() => {});
@@ -476,11 +510,19 @@ const Search = ({onSelectItem, onSelectSeerrItem, onSelectPerson, onSelectGame, 
 
 	// Titles for the keyboard's suggestion chips. These come out of the results the
 	// screen already loaded, so offering them costs no extra trip to the server.
+	// With Moonbase, the server's names come first, the way a search site completes a query.
 	const fetchKeyboardSuggestions = useCallback((text) => {
 		const typed = foldForSearch(text.trim());
 		if (!typed) return [];
-		return lastResultNamesRef.current.filter((name) => foldForSearch(name).indexOf(typed) >= 0);
-	}, []);
+		const local = () => lastResultNamesRef.current.filter((name) => foldForSearch(name).indexOf(typed) >= 0);
+		if (!settings.useMoonfinPlugin || typeof api.searchSuggest !== 'function' || typed.length < 2) return local();
+		return api.searchSuggest(text.trim(), 6)
+			.then((answer) => {
+				const names = suggestionNames(answer, text, foldForSearch, {includeSeerr: seerrEnabled && !isKidsMode(settings)});
+				return names.length > 0 ? names : local();
+			})
+			.catch(local);
+	}, [api, settings, seerrEnabled]);
 
 	const handleClearSearch = useCallback(() => {
 		remoteSearch?.close();
@@ -491,6 +533,7 @@ const Search = ({onSelectItem, onSelectSeerrItem, onSelectPerson, onSelectGame, 
 		setGroups([]);
 		setSeerrResults([]);
 		setGameResults([]);
+		setServerRows([]);
 		runSmartSearch('');
 		setActiveRowId(null);
 		setVisibleCardCounts({});
@@ -544,19 +587,40 @@ const Search = ({onSelectItem, onSelectSeerrItem, onSelectPerson, onSelectGame, 
 
 	const topRow = useMemo(() => topResults(shownGroups, seerrRow, intent), [shownGroups, seerrRow, intent]);
 	// Each Movies and Series tab, with the library items first and then what can be requested.
-	const mergedTabs = useMemo(() => MERGED_TABS.map((tab) => ({
-		...tab,
-		items: withPersonTitles(
-			mergedTypeTab(shownGroups.find((g) => g.key === tab.key), shownSeerr, tab.mediaType, ownedTmdbIds),
-			personTitles, tab.mediaType, ownedTmdbIds
-		)
-	})).filter((tab) => tab.items.length > 0), [shownGroups, shownSeerr, ownedTmdbIds, personTitles]);
+	// The library titles of the person the server found, which the search by name does not bring.
+	const personLibrary = useMemo(() => {
+		const titles = personResult?.library || [];
+		return activeFilter ? titles.filter((item) => passesFilter({kind: 'jellyfin', item}, activeFilter)) : titles;
+	}, [personResult, activeFilter]);
+	const mergedTabs = useMemo(() => MERGED_TABS.map((tab) => {
+		const group = shownGroups.find((g) => g.key === tab.key);
+		const mine = personLibrary.filter((item) => item.Type === tab.libraryType);
+		const mineIds = new Set(mine.map((item) => item.Id));
+		const withMine = mine.length === 0 ? group : {
+			...(group || {key: tab.key}),
+			items: [...mine, ...(group?.items || []).filter((item) => !mineIds.has(item.Id))]
+		};
+		return {
+			...tab,
+			items: withPersonTitles(
+				mergedTypeTab(withMine, shownSeerr, tab.mediaType, ownedTmdbIds),
+				personTitles, tab.mediaType, ownedTmdbIds
+			)
+		};
+	}).filter((tab) => tab.items.length > 0), [shownGroups, shownSeerr, ownedTmdbIds, personTitles, personLibrary]);
+	const shownServerRows = useMemo(() => (activeFilter
+		? serverRows.map((row) => ({...row, items: row.items.filter((e) => passesFilter(e, activeFilter))}))
+			.filter((row) => row.items.length > 0)
+		: serverRows), [serverRows, activeFilter]);
 	const requestLabel = $L('To request');
 
 	const totalCount = useMemo(() => (
 		shownGroups.reduce((sum, g) => sum + g.items.length, 0) + shownSeerr.length + gameResults.length +
-		smartResults.items.length + smartResults.seerr.length + personTitles.length + awardTitles.length
-	), [shownGroups, shownSeerr, gameResults, smartResults, personTitles, awardTitles]);
+		smartResults.items.length + smartResults.seerr.length +
+		(shownServerRows.length > 0
+			? shownServerRows.reduce((sum, row) => sum + row.items.length, 0)
+			: personTitles.length + awardTitles.length)
+	), [shownGroups, shownSeerr, gameResults, smartResults, personTitles, awardTitles, shownServerRows]);
 
 	// All, then by kind: Movies and Series hold the library and what can be requested together, the
 	// other kinds follow, and every request result also sits under To request.
@@ -591,8 +655,11 @@ const Search = ({onSelectItem, onSelectSeerrItem, onSelectPerson, onSelectGame, 
 		}
 		const smartFirst = queryLooksDescriptive(query);
 		const rows = [];
-		if (awardTitles.length > 0) rows.push({id: 'award', title: awardResult.collection.Name, items: awardTitles, kind: 'jellyfin'});
-		if (personTitles.length > 0) {
+		shownServerRows.forEach((row) => rows.push({id: row.id, title: row.title, items: row.items, kind: 'mixed'}));
+		if (shownServerRows.length > 0) {
+			// The server's rows stand in for the app's own person and award rows.
+		} else if (awardTitles.length > 0) rows.push({id: 'award', title: awardResult.collection.Name, items: awardTitles, kind: 'jellyfin'});
+		if (shownServerRows.length === 0 && personTitles.length > 0) {
 			const title = personResult.role === 'directing' ? $L('Directed by {name}') : $L('With {name}');
 			rows.push({id: 'person', title: title.replace('{name}', personResult.name), items: personTitles, kind: 'seerr'});
 		}
@@ -603,7 +670,7 @@ const Search = ({onSelectItem, onSelectSeerrItem, onSelectPerson, onSelectGame, 
 		if (!smartFirst) rows.push(...smartRows);
 		if (gameResults.length > 0) rows.push({id: 'games', title: $L('Games'), items: gameResults, kind: 'game'});
 		return rows;
-	}, [shownGroups, seerrRow, gameResults, seerrLabel, requestLabel, smartResults, topRow, query, awardTitles, awardResult, personTitles, personResult]);
+	}, [shownGroups, seerrRow, gameResults, seerrLabel, requestLabel, smartResults, topRow, query, awardTitles, awardResult, personTitles, personResult, shownServerRows]);
 
 	const activeRowIndex = useMemo(
 		() => Math.max(0, allRows.findIndex((row) => row.id === activeRowId)),

@@ -720,6 +720,15 @@ export const api = {
 	smartSearch: (query, limit = 20) =>
 		request(`/Moonfin/SmartSearch?query=${encodeURIComponent(query)}&limit=${limit}`),
 
+	// What the server reads in a query (a person, an Oscar category or year, a genre and a period)
+	// and the rows that answer it, the same for every app.
+	searchUnderstand: (query, language) =>
+		request(`/Moonfin/Search/Understand?query=${encodeURIComponent(query)}${language ? `&language=${encodeURIComponent(language)}` : ''}`),
+
+	// Names to offer while typing, library titles and people first.
+	searchSuggest: (query, limit = 6) =>
+		request(`/Moonfin/Search/Suggest?query=${encodeURIComponent(query)}&limit=${limit}`),
+
 	getGenres: (libraryId, includeItemTypes = 'Movie,Series', sortBy = 'SortName', sortOrder = 'Ascending') => {
 		const params = libraryId ? `&ParentId=${libraryId}` : '';
 		return request(`/Genres?UserId=${currentUser}&SortBy=${encodeURIComponent(sortBy)}&SortOrder=${encodeURIComponent(sortOrder)}&Recursive=true&IncludeItemTypes=${encodeURIComponent(includeItemTypes)}${params}`);
